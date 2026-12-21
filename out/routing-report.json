@@ -1,0 +1,311 @@
+{
+  "tool": "sotto",
+  "generatedAt": "2026-12-20T21:33:50.808Z",
+  "node": "v24.22.1",
+  "platform": "win32",
+  "address": "0x8894E0a0c962CB723c1976a4421c95949bE2D4E3",
+  "runsPerFlow": 5,
+  "tunnel": {
+    "setupMs": 8357,
+    "entryGatewayId": "B4r2xMJYc4VgoEhPmccmNSawQWdYP9zGp9DJqjcz6PoX",
+    "entryGatewayHosts": [
+      "ca1.oceanus-nym-vpn-exit.ch"
+    ],
+    "iprCandidates": 637,
+    "exitIpr": "BfhhkxiYiSKwqcmeRQMo3APDAVtbCnCQZoVzQ3H2QVKg.5FQT4cRMr6qHCZuSQscpu6Ga5bKbHUk1Ldf58gwJdkCm@FjpATp639kTB3i1iruAsvmKcJ4gwBawGMbjahf3gDPig"
+  },
+  "sourceIp": {
+    "withoutMixnet": "redacted (the machine that ran this report)",
+    "withMixnet": "217.28.130.60",
+    "differs": true,
+    "echoService": "api.ipify.org"
+  },
+  "flows": [
+    {
+      "id": "portfolio",
+      "title": "Portfolio: BNB + BEP-20 balances (Multicall3)",
+      "network": "BNB Smart Chain mainnet (56)",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "bnb": "0.00091566525",
+        "tokens": [
+          {
+            "token": "0x55d398326f99059fF775485246999027B3197955",
+            "symbol": "USDT",
+            "balance": "1.314125181341691785"
+          },
+          {
+            "token": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+            "symbol": "USDC",
+            "balance": "556.45177132"
+          },
+          {
+            "token": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+            "symbol": "WBNB",
+            "balance": "0"
+          },
+          {
+            "token": "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82",
+            "symbol": "Cake",
+            "balance": "0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "network",
+      "title": "Chain head and gas price",
+      "network": "BNB Smart Chain mainnet (56)",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "block": 140521594,
+        "timestamp": 1797802385,
+        "gasPriceGwei": "0.05"
+      }
+    },
+    {
+      "id": "account",
+      "title": "Account facts: nonce and code",
+      "network": "BNB Smart Chain mainnet (56)",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "transactionsSent": 58893848,
+        "isContract": true
+      }
+    },
+    {
+      "id": "opbnb",
+      "title": "opBNB balance and head",
+      "network": "opBNB mainnet (204)",
+      "destination": "opbnb-mainnet-rpc.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "bnb": "6.476345146179008645",
+        "block": 218741843
+      }
+    },
+    {
+      "id": "relay",
+      "title": "Relay a signed transaction (BSC testnet)",
+      "network": "BNB Smart Chain testnet (97)",
+      "destination": "bsc-testnet-dataseed.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "accepted": false,
+        "nodeAnswer": "insufficient funds for gas * price + value: balance 0, tx cost 2100000000001, overshot 2100000000001"
+      }
+    }
+  ],
+  "mixnetDestinations": [
+    {
+      "host": "api.ipify.org",
+      "requests": 1,
+      "rpcMethods": []
+    },
+    {
+      "host": "bsc-dataseed.bnbchain.org",
+      "requests": 18,
+      "rpcMethods": [
+        "eth_call",
+        "eth_gasPrice",
+        "eth_getBalance",
+        "eth_getBlockByNumber",
+        "eth_getCode",
+        "eth_getTransactionCount"
+      ]
+    },
+    {
+      "host": "opbnb-mainnet-rpc.bnbchain.org",
+      "requests": 6,
+      "rpcMethods": [
+        "eth_blockNumber",
+        "eth_getBalance"
+      ]
+    },
+    {
+      "host": "bsc-testnet-dataseed.bnbchain.org",
+      "requests": 12,
+      "rpcMethods": [
+        "eth_gasPrice",
+        "eth_sendRawTransaction"
+      ]
+    }
+  ],
+  "clearnetExceptions": [
+    {
+      "host": "validator.nymtech.net",
+      "kind": "fetch",
+      "port": 443,
+      "role": "nym-api",
+      "count": 7
+    },
+    {
+      "host": "validator.nymtech.net",
+      "kind": "tcp",
+      "port": 443,
+      "role": "nym-api",
+      "count": 3
+    },
+    {
+      "host": "validator.nymtech.net",
+      "kind": "dns",
+      "port": null,
+      "role": "nym-api",
+      "count": 3
+    },
+    {
+      "host": "ca1.oceanus-nym-vpn-exit.ch",
+      "kind": "tcp",
+      "port": "9001",
+      "role": "entry-gateway",
+      "count": 2
+    },
+    {
+      "host": "ca1.oceanus-nym-vpn-exit.ch",
+      "kind": "dns",
+      "port": null,
+      "role": "entry-gateway",
+      "count": 2
+    }
+  ],
+  "leaks": [],
+  "bypassProbes": [
+    {
+      "name": "plain fetch()",
+      "what": "fetch(\"https://bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "refusalsRecorded": 1
+    },
+    {
+      "name": "viem without fetchFn",
+      "what": "a viem client created with the default transport (the easy mistake)",
+      "outcome": "refused",
+      "refusalsRecorded": 1
+    },
+    {
+      "name": "node:https",
+      "what": "https.get to the IP echo service",
+      "outcome": "refused",
+      "refusalsRecorded": 1
+    },
+    {
+      "name": "raw TCP socket",
+      "what": "net.connect(443, \"1.1.1.1\")",
+      "outcome": "refused",
+      "refusalsRecorded": 1
+    },
+    {
+      "name": "DNS lookup",
+      "what": "dns.lookup(\"bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "refusalsRecorded": 1
+    }
+  ],
+  "latency": [
+    {
+      "id": "portfolio",
+      "title": "Portfolio: BNB + BEP-20 balances (Multicall3)",
+      "direct": {
+        "median": 31,
+        "min": 26,
+        "max": 105,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 7252,
+      "mixnet": {
+        "median": 1874,
+        "min": 1542,
+        "max": 2331,
+        "runs": 5
+      }
+    },
+    {
+      "id": "network",
+      "title": "Chain head and gas price",
+      "direct": {
+        "median": 30,
+        "min": 30,
+        "max": 39,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 1060,
+      "mixnet": {
+        "median": 1542,
+        "min": 796,
+        "max": 2030,
+        "runs": 5
+      }
+    },
+    {
+      "id": "account",
+      "title": "Account facts: nonce and code",
+      "direct": {
+        "median": 30,
+        "min": 25,
+        "max": 37,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 842,
+      "mixnet": {
+        "median": 808,
+        "min": 679,
+        "max": 999,
+        "runs": 5
+      }
+    },
+    {
+      "id": "opbnb",
+      "title": "opBNB balance and head",
+      "direct": {
+        "median": 31,
+        "min": 30,
+        "max": 91,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 5790,
+      "mixnet": {
+        "median": 814,
+        "min": 641,
+        "max": 1004,
+        "runs": 5
+      }
+    },
+    {
+      "id": "relay",
+      "title": "Relay a signed transaction (BSC testnet)",
+      "direct": {
+        "median": 62,
+        "min": 56,
+        "max": 237,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 6114,
+      "mixnet": {
+        "median": 1343,
+        "min": 1158,
+        "max": 1482,
+        "runs": 5
+      }
+    }
+  ],
+  "totals": {
+    "mixnetRequests": 37,
+    "socketEventsWhileLocked": 22,
+    "refusals": 5
+  },
+  "verdict": {
+    "noAppDestinationReachedDirectly": true,
+    "noUnexpectedClearnetHost": true,
+    "allProbesRefused": true,
+    "sourceIpDiffers": true,
+    "allFlowsWorked": true
+  }
+}
