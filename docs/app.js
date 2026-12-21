@@ -9,6 +9,7 @@ const RPC = {
   opbnb: { url: 'https://opbnb-mainnet-rpc.bnbchain.org', label: 'opBNB' },
 };
 const ECHO = 'https://api.ipify.org?format=json';
+const BSC_WS = 'wss://bsc-rpc.publicnode.com';
 const TOKENS = [
   '0x55d398326f99059fF775485246999027B3197955',
   '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
@@ -111,7 +112,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PROBES = [
   ['fetch() to the BSC RPC', () => fetch(RPC.bsc.url, { method: 'POST', body: '{}' }).catch(() => {})],
   ['XMLHttpRequest to the IP echo service', () => { const x = new XMLHttpRequest(); x.open('GET', ECHO); x.onerror = () => {}; x.send(); }],
-  ['WebSocket to the RPC host', () => { try { const w = new WebSocket('wss://bsc-dataseed.bnbchain.org'); w.onerror = () => {}; } catch {} }],
+  // Chrome raises no securitypolicyviolation event for a refused WebSocket, so this
+  // one is judged by the result: a public BSC WebSocket endpoint that accepts
+  // connections from any ordinary page must never reach "open" from here.
+  ['WebSocket to a public BSC endpoint', () => new Promise((done) => {
+    let w;
+    try { w = new WebSocket(BSC_WS); } catch { done('refused'); return; }
+    w.onopen = () => { w.close(); done('opened'); };
+    w.onerror = () => done('refused');
+    setTimeout(() => done('refused'), 5000);
+  })],
   ['navigator.sendBeacon to the echo service', () => { try { navigator.sendBeacon(ECHO, 'x'); } catch {} }],
   ['image request to the echo service', () => { const i = new Image(); i.onerror = () => {}; i.src = ECHO; }],
 ];
@@ -123,12 +133,14 @@ $('probe').addEventListener('click', async () => {
   let refused = 0;
   for (const [name, attempt] of PROBES) {
     const before = violations.length;
-    try { await attempt(); } catch {}
+    let result;
+    try { result = await attempt(); } catch {}
     await wait(400);
     const hit = violations.slice(before);
     const tr = el('tr');
     const td = el('td');
     if (hit.length) { refused++; td.append(el('span', 'pill mix', 'refused by the browser'), document.createTextNode(` ${hit[0].directive}`)); }
+    else if (result === 'refused') { refused++; td.append(el('span', 'pill mix', 'refused by the browser'), document.createTextNode(' the connection never opened')); }
     else td.append(el('span', 'pill no', 'NOT refused'));
     tr.append(el('td', '', name), td);
     body.append(tr);
