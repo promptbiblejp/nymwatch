@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The only network permission on this page: the Nym API and WebSocket gateways,
+     used by the tunnel worker. No RPC host is allowed. After the tunnel is up the
+     page adds a second policy that removes even this from the document itself. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src https://validator.nymtech.net wss: blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Sotto - a BNB Chain wallet that only speaks through the Nym mixnet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Sotto</h1>
+  <p class="tag">A watch-only BNB Chain wallet. Every request goes through the Nym mixnet, and the browser itself refuses anything else.</p>
+</header>
+
+<main>
+  <section class="card" id="tunnel-card">
+    <h2>1. Tunnel</h2>
+    <p id="tunnel-status" class="status wait">Opening the Nym tunnel. This takes about ten seconds.</p>
+    <dl id="tunnel-facts" class="facts"></dl>
+  </section>
+
+  <section class="card">
+    <h2>2. Wallet</h2>
+    <form id="wallet-form">
+      <label for="address">BNB Chain address</label>
+      <div class="row">
+        <input id="address" name="address" spellcheck="false" autocomplete="off" value="0x8894E0a0c962CB723c1976a4421c95949bE2D4E3">
+        <button id="load" type="submit" disabled>Load through the mixnet</button>
+      </div>
+    </form>
+    <p id="wallet-status" class="status"></p>
+    <div id="wallet-out" class="grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Where the traffic went</h2>
+    <p>Every request this page has made, as it happened. There is no other traffic: the page has no permission to make any.</p>
+    <table id="ledger">
+      <thead><tr><th>#</th><th>Destination</th><th>What</th><th>Route</th><th>Time</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="ip-line" class="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>4. Try to get around it</h2>
+    <p>This button makes the page attempt to reach the RPC and an IP echo service directly, in five different ways, the way a bug or a careless library would. The browser must refuse each one.</p>
+    <button id="probe" type="button" disabled>Run the bypass attempts</button>
+    <table id="probes">
+      <thead><tr><th>Attempt</th><th>Outcome</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="probe-status" class="status"></p>
+  </section>
+</main>
+
+<footer>
+  <p>Watch-only: Sotto never asks for a key or a wallet connection. The mixnet hides who is asking, not which address is asked about. The Nym SDK (Apache-2.0) is served from this site; nothing is loaded from a CDN.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
