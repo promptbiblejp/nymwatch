@@ -1,4 +1,4 @@
-// Sotto in the browser. The page talks to the outside world through one function,
+// Nymwatch in the browser. The page talks to the outside world through one function,
 // viaMix(). After the tunnel opens, the document gives up its own network
 // permission, so there is no second way out even for buggy or hostile code.
 import { setupMixTunnel, mixFetch } from './vendor/mix-fetch/index.js';

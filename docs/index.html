@@ -8,12 +8,12 @@
      page adds a second policy that removes even this from the document itself. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src https://validator.nymtech.net wss: blob: data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Sotto - a BNB Chain wallet that only speaks through the Nym mixnet</title>
+<title>Nymwatch - a BNB Chain wallet that only speaks through the Nym mixnet</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Sotto</h1>
+  <h1>Nymwatch</h1>
   <p class="tag">A watch-only BNB Chain wallet. Every request goes through the Nym mixnet, and the browser itself refuses anything else.</p>
 </header>
 
@@ -60,7 +60,7 @@
 </main>
 
 <footer>
-  <p>Watch-only: Sotto never asks for a key or a wallet connection. The mixnet hides who is asking, not which address is asked about. The Nym SDK (Apache-2.0) is served from this site; nothing is loaded from a CDN.</p>
+  <p>Watch-only: Nymwatch never asks for a key or a wallet connection. The mixnet hides who is asking, not which address is asked about. The Nym SDK (Apache-2.0) is served from this site; nothing is loaded from a CDN.</p>
 </footer>
 <script type="module" src="app.js"></script>
 </body>
