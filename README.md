@@ -1,10 +1,10 @@
-# Sotto
+# Nymwatch
 
 A watch-only BNB Chain wallet that only speaks through the [Nym mixnet](https://nym.com), and proves it.
 
-When a wallet shows you a balance, it has just told an RPC provider "this IP address cares about this account". Do that a few times and the provider can tie your addresses to each other and to where you are. Sotto sends every one of those questions through the mixnet, so the provider sees a mixnet exit instead of you.
+When a wallet shows you a balance, it has just told an RPC provider "this IP address cares about this account". Do that a few times and the provider can tie your addresses to each other and to where you are. Nymwatch sends every one of those questions through the mixnet, so the provider sees a mixnet exit instead of you.
 
-Sotto does not ask you to take that on trust. It records every connection the program opens, refuses the ones that are not the mixnet, and writes the routing report from those records.
+Nymwatch does not ask you to take that on trust. It records every connection the program opens, refuses the ones that are not the mixnet, and writes the routing report from those records.
 
 Built for the Nym track of the BNB Privacy Hackathon.
 
@@ -13,7 +13,7 @@ Built for the Nym track of the BNB Privacy Hackathon.
 | Part | What it does |
 | --- | --- |
 | `npm run wallet -- <address>` | The wallet as a command-line tool. Balances, BEP-20 tokens, gas, account facts, opBNB, and relaying a signed transaction. |
-| `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/sotto/. No build step, no CDN, no wallet connection. |
+| `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/nymwatch/. No build step, no CDN, no wallet connection. |
 | `npm run report` | Runs every flow with and without the mixnet and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm test` | Checks the guard and the ABI helpers without touching the network. |
 
@@ -28,7 +28,7 @@ Built for the Nym track of the BNB Privacy Hackathon.
 5. latency for five real flows with and without the mixnet;
 6. the limits of the measurement.
 
-The published copy leaves out the direct IP of the machine that ran it. Set `SOTTO_SHOW_IP=1` to print your own.
+The published copy leaves out the direct IP of the machine that ran it. Set `NYMWATCH_SHOW_IP=1` to print your own.
 
 ## How the bypass prevention works
 
@@ -36,7 +36,7 @@ The published copy leaves out the direct IP of the machine that ran it. Set `SOT
 
 **In the browser** ([`docs/index.html`](docs/index.html), [`docs/app.js`](docs/app.js)). The page ships with a Content-Security-Policy whose `connect-src` lists only the Nym API and WebSocket gateways. No RPC host is on it. When the tunnel is ready the page adds a second policy, `connect-src 'none'`, for the document itself. From then on the only code that can reach the network is the Nym tunnel worker, and the page can only talk to it through `mixFetch`. The "Try to get around it" button makes five attempts (`fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, an image request) and shows the browser refusing them. Two honest details: the first policy has to allow `wss:` to any host, because the gateway is not known before the SDK picks one, so the page sends nothing of its own until the second policy is in place; and Chrome reports no policy violation event for a refused WebSocket, so that attempt is judged by whether the connection opens.
 
-Live page: https://promptbiblejp.github.io/sotto/ (checked in Chrome: tunnel ready in 13 to 21 seconds over two runs, balances loaded with two requests through the mixnet, five of five bypass attempts refused).
+Live page: https://promptbiblejp.github.io/nymwatch/ (checked in Chrome: tunnel ready in 13 to 21 seconds over two runs, balances loaded with two requests through the mixnet, five of five bypass attempts refused).
 
 ## BNB Chain
 
@@ -58,7 +58,7 @@ npm run report
 
 For the page, run `node scripts/build-web.mjs` once to copy the Nym SDK into `docs/vendor`, then serve the `docs` folder with any static file server.
 
-## What Sotto does not do
+## What Nymwatch does not do
 
 - It is watch-only. It never holds a key and never asks you to connect a wallet. The relay flow signs with a key that is made in memory for that one call and holds no funds, so the node answers "insufficient funds". It shows that a signed payload leaves through the mixnet; it is not a successful transfer.
 - The mixnet hides who is asking. The RPC provider at the exit still sees which address is asked about. On-chain address privacy is a different problem and is out of scope for this track.
