@@ -57,7 +57,7 @@ const rpcMethods = (body) => {
 
 // fetch() over the mixnet, with a ledger of what was sent where.
 export async function mixFetch(input, init = {}) {
-  if (!info) throw new Error('sotto: tunnel is not open');
+  if (!info) throw new Error('nymwatch: tunnel is not open');
   const url = new URL(typeof input === 'string' ? input : input.url);
   const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method: init.method ?? 'GET', rpc: init.body ? rpcMethods(init.body) : [], ok: false, ms: null };
   mixLedger.push(rec);

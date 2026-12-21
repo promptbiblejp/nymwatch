@@ -18,7 +18,7 @@ import { NETWORKS } from './chains.mjs';
 import { renderMarkdown } from './render.mjs';
 
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
-const RUNS = Number(process.env.SOTTO_RUNS ?? 5);
+const RUNS = Number(process.env.NYMWATCH_RUNS ?? 5);
 const ADDRESS = process.argv[2] ?? '0x8894E0a0c962CB723c1976a4421c95949bE2D4E3';
 const ECHO = 'https://api.ipify.org?format=json';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'out');
@@ -79,7 +79,7 @@ const probe = async (name, what, fn) => {
   let outcome = 'NOT REFUSED';
   try { await fn(); } catch (e) {
     const chain = [e, e?.cause, e?.cause?.cause].filter(Boolean);
-    outcome = chain.some((x) => x.code === BLOCK_CODE || String(x.message).includes('sotto guard')) ? 'refused' : `failed otherwise: ${String(e?.message).slice(0, 80)}`;
+    outcome = chain.some((x) => x.code === BLOCK_CODE || String(x.message).includes('nymwatch guard')) ? 'refused' : `failed otherwise: ${String(e?.message).slice(0, 80)}`;
   }
   return { name, what, outcome, refusalsRecorded: blockedCount() - before };
 };
@@ -114,9 +114,9 @@ for (const r of mixLedger) {
   r.rpc.forEach((m) => flowsByDest[r.host].rpcMethods.add(m));
 }
 
-const showIp = process.env.SOTTO_SHOW_IP === '1';
+const showIp = process.env.NYMWATCH_SHOW_IP === '1';
 const report = {
-  tool: 'sotto', generatedAt: new Date().toISOString(), node: process.version, platform: process.platform,
+  tool: 'nymwatch', generatedAt: new Date().toISOString(), node: process.version, platform: process.platform,
   address: ADDRESS, runsPerFlow: RUNS,
   tunnel,
   sourceIp: { withoutMixnet: showIp ? directIp : 'redacted (the machine that ran this report)', withMixnet: mixIp, differs: directIp !== mixIp, echoService: new URL(ECHO).hostname },

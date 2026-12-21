@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// sotto <address>  - a watch-only BNB Chain wallet. Nothing leaves this process
+// nymwatch <address>  - a watch-only BNB Chain wallet. Nothing leaves this process
 // except through the Nym mixnet; the guard refuses everything else.
 import './guard.mjs';
 import os from 'node:os';

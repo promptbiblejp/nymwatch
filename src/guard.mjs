@@ -10,7 +10,7 @@ let mode = 'observe'; // 'observe' | 'strict'
 let allow = () => true;
 let phase = 'boot';
 
-export const BLOCK_CODE = 'ESOTTO_CLEARNET_BLOCKED';
+export const BLOCK_CODE = 'ENYMWATCH_CLEARNET_BLOCKED';
 export const setPhase = (p) => { phase = p; };
 export const getPhase = () => phase;
 export const getMode = () => mode;
@@ -18,7 +18,7 @@ export const getLedger = () => ledger.map((r) => ({ ...r }));
 export const setPolicy = (m, allowFn) => { mode = m; if (allowFn) allow = allowFn; };
 
 const refuse = (what) => {
-  const err = new Error(`sotto guard: clearnet ${what} refused (only the Nym mixnet entry is allowed)`);
+  const err = new Error(`nymwatch guard: clearnet ${what} refused (only the Nym mixnet entry is allowed)`);
   err.code = BLOCK_CODE;
   return err;
 };

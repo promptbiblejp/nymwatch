@@ -42,7 +42,7 @@ export function renderMarkdown(r) {
     ['without the mixnet', r.sourceIp.withoutMixnet],
     ['with the mixnet', r.sourceIp.withMixnet],
   ]), '');
-  out.push(`The two differ: ${yes(r.sourceIp.differs)}. The direct IP is left out of the published file on purpose; run with \`SOTTO_SHOW_IP=1\` to print your own.`, '');
+  out.push(`The two differ: ${yes(r.sourceIp.differs)}. The direct IP is left out of the published file on purpose; run with \`NYMWATCH_SHOW_IP=1\` to print your own.`, '');
   out.push(`Tunnel: set up in ${r.tunnel.setupMs} ms, entry gateway \`${r.tunnel.entryGatewayHosts.join(', ')}\`, exit chosen from ${r.tunnel.iprCandidates ?? '?'} candidates.`, '');
 
   out.push(`## 4. Bypass prevention`, '');
