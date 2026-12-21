@@ -13,7 +13,7 @@ Built for the Nym track of the BNB Privacy Hackathon.
 | Part | What it does |
 | --- | --- |
 | `npm run wallet -- <address>` | The wallet as a command-line tool. Balances, BEP-20 tokens, gas, account facts, opBNB, and relaying a signed transaction. |
-| `docs/` | The same wallet as a static page. No build step, no CDN, no wallet connection. |
+| `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/sotto/. No build step, no CDN, no wallet connection. |
 | `npm run report` | Runs every flow with and without the mixnet and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm test` | Checks the guard and the ABI helpers without touching the network. |
 
@@ -34,7 +34,9 @@ The published copy leaves out the direct IP of the machine that ran it. Set `SOT
 
 **In Node.js** ([`src/guard.mjs`](src/guard.mjs)). The guard is imported before anything else and replaces `net.Socket.prototype.connect`, `dns.lookup` and `fetch`. Every TCP socket in the process passes through the first of these, whoever opens it: our code, viem, the Nym SDK, `https`, `WebSocket`. Each call is written to a ledger. Once the tunnel is open the guard is strict: the Nym API and the entry gateway the SDK chose are allowed, and everything else is refused before a packet leaves. A developer who forgets to pass the mixnet fetch to a client gets an error, not a silent leak. The report tries exactly that mistake.
 
-**In the browser** ([`docs/index.html`](docs/index.html), [`docs/app.js`](docs/app.js)). The page ships with a Content-Security-Policy whose `connect-src` lists only the Nym API and WebSocket gateways. No RPC host is on it. When the tunnel is ready the page adds a second policy, `connect-src 'none'`, for the document itself. From then on the only code that can reach the network is the Nym tunnel worker, and the page can only talk to it through `mixFetch`. The "Try to get around it" button makes five attempts and shows the browser refusing them.
+**In the browser** ([`docs/index.html`](docs/index.html), [`docs/app.js`](docs/app.js)). The page ships with a Content-Security-Policy whose `connect-src` lists only the Nym API and WebSocket gateways. No RPC host is on it. When the tunnel is ready the page adds a second policy, `connect-src 'none'`, for the document itself. From then on the only code that can reach the network is the Nym tunnel worker, and the page can only talk to it through `mixFetch`. The "Try to get around it" button makes five attempts (`fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, an image request) and shows the browser refusing them. Two honest details: the first policy has to allow `wss:` to any host, because the gateway is not known before the SDK picks one, so the page sends nothing of its own until the second policy is in place; and Chrome reports no policy violation event for a refused WebSocket, so that attempt is judged by whether the connection opens.
+
+Live page: https://promptbiblejp.github.io/sotto/ (checked in Chrome: tunnel ready in 13 to 21 seconds over two runs, balances loaded with two requests through the mixnet, five of five bypass attempts refused).
 
 ## BNB Chain
 
