@@ -1,0 +1,18 @@
+{
+  "name": "sotto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A watch-only BNB Chain wallet whose every network flow goes through the Nym mixnet, with a routing report generated from socket-level measurements.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "report": "node src/report.mjs",
+    "wallet": "node src/cli.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@nymproject/mix-fetch": "3.1.2",
+    "viem": "^2.21.0"
+  }
+}
