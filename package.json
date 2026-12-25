@@ -1,18 +1,28 @@
 {
   "name": "nymwatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "A watch-only BNB Chain wallet whose every network flow goes through the Nym mixnet, with a routing report generated from socket-level measurements.",
-  "engines": { "node": ">=22" },
+  "description": "Puts a BNB Chain wallet, app or agent behind the Nym mixnet without rewriting it, refuses every other way out, and writes a routing report from what it measured.",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "report": "node src/report.mjs",
     "wallet": "node src/cli.mjs",
-    "test": "node --test"
+    "soak": "node scripts/soak.mjs",
+    "demo": "node --import ./src/register.mjs examples/agent.mjs",
+    "test": "node --no-deprecation --test"
   },
   "dependencies": {
     "@nymproject/mix-fetch": "3.1.2",
     "viem": "^2.21.0"
+  },
+  "exports": {
+    ".": "./src/viem.mjs",
+    "./register": "./src/register.mjs",
+    "./viem": "./src/viem.mjs",
+    "./guard": "./src/guard.mjs"
   }
 }
