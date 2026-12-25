@@ -5,14 +5,11 @@
 import './guard.mjs';
 import os from 'node:os';
 import fs from 'node:fs';
-import net from 'node:net';
-import dns from 'node:dns';
-import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPublicClient, http } from 'viem';
-import { BLOCK_CODE, setPhase, setPolicy, getLedger } from './guard.mjs';
-import { openTunnel, mixFetch, closeTunnel, getMixLedger, NYM_BOOTSTRAP_HOSTS } from './mix.mjs';
+import { setPhase, setPolicy, getLedger, cutConnections } from './guard.mjs';
+import { openTunnel, mixFetch, closeTunnel, getMixLedger, getRecoveries, getTunnelInfo, roleOfDirectHost, MAX_GENERATIONS } from './mix.mjs';
+import { runProbes } from './probes.mjs';
 import { makeClients, FLOWS } from './wallet.mjs';
 import { NETWORKS } from './chains.mjs';
 import { renderMarkdown } from './render.mjs';
@@ -22,7 +19,7 @@ const RUNS = Number(process.env.NYMWATCH_RUNS ?? 5);
 const ADDRESS = process.argv[2] ?? '0x8894E0a0c962CB723c1976a4421c95949bE2D4E3';
 const ECHO = 'https://api.ipify.org?format=json';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'out');
-const watchdog = setTimeout(() => { console.error('timed out after 420 s'); process.exit(2); }, 420_000);
+const watchdog = setTimeout(() => { console.error('timed out after 1500 s'); process.exit(2); }, 1_500_000);
 const memGuard = setInterval(() => {
   if (process.memoryUsage().rss > 1.5 * 1024 ** 3) { console.error('memory limit reached, stopping'); process.exit(3); }
 }, 2000);
@@ -39,12 +36,16 @@ setPolicy('observe');
 setPhase('baseline-clearnet');
 step('baseline without the mixnet');
 const directIp = (await (await fetch(ECHO)).json()).ip;
+// The baseline must never send a funded transaction from this machine's own IP.
+const fundedKey = process.env.NYMWATCH_TESTNET_KEY; delete process.env.NYMWATCH_TESTNET_KEY;
 const direct = makeClients(globalThis.fetch);
 const directMs = {};
 for (const f of FLOWS) {
   directMs[f.id] = [];
   for (let i = 0; i < RUNS; i++) directMs[f.id].push(await time(() => f.run(direct, ADDRESS)));
 }
+
+if (fundedKey) process.env.NYMWATCH_TESTNET_KEY = fundedKey;
 
 // ---- B. Open the tunnel. From here on the process is locked.
 step('opening the Nym tunnel');
@@ -73,35 +74,41 @@ for (const f of FLOWS) {
 // ---- D. Bypass probes: deliberate attempts to leave without the mixnet.
 step('bypass probes');
 setPhase('bypass-probe');
-const blockedCount = () => getLedger().filter((r) => r.blocked).length;
-const probe = async (name, what, fn) => {
-  const before = blockedCount();
-  let outcome = 'NOT REFUSED';
-  try { await fn(); } catch (e) {
-    const chain = [e, e?.cause, e?.cause?.cause].filter(Boolean);
-    outcome = chain.some((x) => x.code === BLOCK_CODE || String(x.message).includes('nymwatch guard')) ? 'refused' : `failed otherwise: ${String(e?.message).slice(0, 80)}`;
-  }
-  return { name, what, outcome, refusalsRecorded: blockedCount() - before };
-};
 const rpc = NETWORKS.bsc.rpc;
-const rpcHost = new URL(rpc).hostname;
-const probes = [
-  await probe('plain fetch()', `fetch("${rpc}")`, () => fetch(rpc, { method: 'POST', body: '{}' })),
-  await probe('viem without fetchFn', 'a viem client created with the default transport (the easy mistake)', () =>
-    createPublicClient({ chain: NETWORKS.bsc.chain, transport: http(rpc, { retryCount: 0 }) }).getBlockNumber()),
-  await probe('node:https', 'https.get to the IP echo service', () => new Promise((res, rej) => { https.get(ECHO, res).on('error', rej); })),
-  await probe('raw TCP socket', 'net.connect(443, "1.1.1.1")', () => new Promise((res, rej) => { const s = net.connect(443, '1.1.1.1', res); s.on('error', rej); })),
-  await probe('DNS lookup', `dns.lookup("${rpcHost}")`, () => new Promise((res, rej) => { dns.lookup(rpcHost, (e, a) => (e ? rej(e) : res(a))); })),
-];
+const probes = await runProbes({ rpc, echo: ECHO, chain: NETWORKS.bsc.chain });
+
+// ---- D2. Rehearse a lost tunnel: drop the connection to the entry gateway on purpose.
+step('cutting the tunnel on purpose');
+setPhase('tunnel-cut');
+const ping = (opts) => mixFetch(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}', ...opts }).then((r) => r.json());
+const cutAt = Date.now();
+const socketsCut = cutConnections();
+const during = [];
+for (let i = 0; i < 2; i++) {
+  const t = performance.now();
+  try { await ping({ recover: false, timeoutMs: 8000 }); during.push({ answered: true, ms: Math.round(performance.now() - t) }); }
+  catch (e) { during.push({ answered: false, ms: Math.round(performance.now() - t), error: String(e?.message ?? e).slice(0, 80) }); }
+}
+const cutEvents = getLedger().filter((r) => r.phase === 'tunnel-cut');
+let healed = null;
+const tHeal = performance.now();
+try { const j = await ping({ timeoutMs: 10_000 }); healed = { ok: true, ms: Math.round(performance.now() - tHeal), block: Number(j.result) }; }
+catch (e) { healed = { ok: false, ms: Math.round(performance.now() - tHeal), error: String(e?.message ?? e).slice(0, 80) }; }
+const tunnelLoss = {
+  socketsCut, requestsDuringOutage: during, socketEventsDuringOutage: cutEvents.length,
+  healed, recoveries: getRecoveries().filter((r) => r.at >= cutAt), outageToFirstAnswerMs: Date.now() - cutAt,
+};
+setPhase('app');
 
 // ---- E. Read the ledgers.
 const ledger = getLedger();
 const locked = ledger.filter((r) => r.phase !== 'baseline-clearnet' && r.phase !== 'boot');
 const appHosts = new Set([...Object.values(NETWORKS).map((n) => new URL(n.rpc).hostname), new URL(ECHO).hostname]);
 const leaks = locked.filter((r) => !r.blocked && appHosts.has(r.host));
+const gatewayHosts = getTunnelInfo().entryGatewayHosts;
 const exceptions = {};
 for (const r of locked.filter((x) => !x.blocked)) {
-  const role = NYM_BOOTSTRAP_HOSTS.has(r.host) ? 'nym-api' : tunnel.entryGatewayHosts.includes(r.host) ? 'entry-gateway' : 'UNEXPECTED';
+  const role = roleOfDirectHost(r.host);
   const key = `${r.host}|${r.kind}`;
   exceptions[key] ??= { host: r.host, kind: r.kind, port: r.port, role, count: 0 };
   exceptions[key].count++;
@@ -118,20 +125,27 @@ const showIp = process.env.NYMWATCH_SHOW_IP === '1';
 const report = {
   tool: 'nymwatch', generatedAt: new Date().toISOString(), node: process.version, platform: process.platform,
   address: ADDRESS, runsPerFlow: RUNS,
-  tunnel,
+  tunnel: { ...tunnel, entryGatewayHosts: gatewayHosts },
+  connectionsClosedAtLock: tunnel.connectionsClosedAtLock,
   sourceIp: { withoutMixnet: showIp ? directIp : 'redacted (the machine that ran this report)', withMixnet: mixIp, differs: directIp !== mixIp, echoService: new URL(ECHO).hostname },
   flows: FLOWS.map((f) => ({ id: f.id, title: f.title, network: NETWORKS[f.network].label, destination: new URL(NETWORKS[f.network].rpc).hostname, route: 'mixnet', failure: failures[f.id] ?? null, sample: sample[f.id] ?? null })),
   mixnetDestinations: Object.values(flowsByDest).map((d) => ({ ...d, rpcMethods: [...d.rpcMethods].sort() })),
   clearnetExceptions: Object.values(exceptions),
   leaks: leaks.map((r) => ({ kind: r.kind, host: r.host, phase: r.phase })),
   bypassProbes: probes,
+  tunnelLoss,
+  appHostLookups: locked.filter((r) => r.kind === 'dns' && !r.blocked && appHosts.has(r.host)).length,
+  maxReopenings: MAX_GENERATIONS - 1,
+  leaksDuringOutage: cutEvents.filter((r) => !r.blocked && appHosts.has(r.host)).length,
   latency: FLOWS.map((f) => ({ id: f.id, title: f.title, direct: stats(directMs[f.id]), mixnetFirstCallMs: firstMs[f.id] ?? null, mixnet: stats(mixMs[f.id]) })),
   totals: { mixnetRequests: mixLedger.length, socketEventsWhileLocked: locked.length, refusals: locked.filter((r) => r.blocked).length },
 };
 report.verdict = {
   noAppDestinationReachedDirectly: leaks.length === 0,
-  noUnexpectedClearnetHost: report.clearnetExceptions.every((e) => e.role !== 'UNEXPECTED'),
+  noUnexpectedClearnetHost: report.clearnetExceptions.every((e) => e.role === 'nym-api' || e.role === 'entry-gateway'),
   allProbesRefused: probes.every((p) => p.outcome === 'refused' && p.refusalsRecorded > 0),
+  failedClosedWhenTunnelWasCut: during.every((d) => !d.answered) && cutEvents.every((r) => r.blocked || !appHosts.has(r.host)),
+  tunnelReopenedByItself: healed.ok,
   sourceIpDiffers: report.sourceIp.differs,
   allFlowsWorked: Object.keys(failures).length === 0,
 };

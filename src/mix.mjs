@@ -1,51 +1,137 @@
-// The only door to the network. Opens the Nym tunnel, then locks the process so
-// that nothing but the mixnet entry can be reached.
-import { setPhase, setPolicy, getLedger } from './guard.mjs';
-import { setupMixTunnel, mixFetch as rawMixFetch, disconnectMixTunnel } from '@nymproject/mix-fetch';
+// The only door to the network. Opens the Nym tunnel, locks the process so that
+// nothing but the mixnet entry can be reached, and reopens the tunnel when it dies.
+import util from 'node:util';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { setPhase, setPolicy, getLedger, getPhase, setSocketHook, cutConnections } from './guard.mjs';
+import { toMixRequest, toResponse } from '@nymproject/mix-fetch/dist/request.js';
 
 // The Nym API host the SDK reads the network topology from.
 export const NYM_BOOTSTRAP_HOSTS = new Set(['validator.nymtech.net']);
-const learnedEntryHosts = new Set();
+const TUNNEL_MODULE = import.meta.resolve('@nymproject/mix-tunnel');
+const envMs = Number(process.env.NYMWATCH_TIMEOUT_MS);
+const REQUEST_TIMEOUT_MS = Number.isFinite(envMs) && envMs >= 1000 ? envMs : 30_000;
+// Each reopening loads a fresh copy of the SDK (about 20 MB that is never given back),
+// so the number of reopenings in one process is capped.
+export const MAX_GENERATIONS = 24;
+
+const learnedHosts = new Set(); // hosts the SDK itself connected to
+const announcedGateways = new Set(); // hosts the SDK said it opened a gateway WebSocket to
 const mixLedger = [];
+const recoveries = [];
+const sdkContext = new AsyncLocalStorage(); // true inside the SDK's setup call and the work that follows from it
+export const inSdkContext = () => sdkContext.getStore() === true;
+let sdk = null;
+let generation = 0;
 let info = null;
+let opening = null;
+let reopening = null;
 
 // Strict policy:
 //  - the Nym API host is always allowed (topology refresh);
-//  - while the tunnel is being set up, the SDK may open its entry gateway, and
-//    that host is remembered. The app sends nothing during this phase;
-//  - afterwards only those remembered hosts may be reached. Everything else is refused.
+//  - the entry gateway is not known in advance, so it is whatever host the SDK itself
+//    connects to: a connection made from the SDK's setup call, or from work that
+//    follows from it. The app's own code runs outside that context and cannot add a
+//    host, not even while the tunnel is reopening;
+//  - everything else is refused.
 const allow = (rec) => {
+  if (rec.kind !== 'tcp' && rec.kind !== 'dns' && rec.kind !== 'fetch') return false;
   if (!rec.host) return false;
   if (NYM_BOOTSTRAP_HOSTS.has(rec.host)) return true;
-  if (rec.phase === 'tunnel-setup') { learnedEntryHosts.add(rec.host); return true; }
-  return learnedEntryHosts.has(rec.host);
+  if (inSdkContext()) { learnedHosts.add(rec.host); return true; }
+  return learnedHosts.has(rec.host);
 };
 
-export async function openTunnel(opts = {}) {
-  if (info) return info;
-  const sdkLog = [];
-  const saved = { log: console.log, info: console.info, warn: console.warn, debug: console.debug };
-  const capture = (...a) => { sdkLog.push(a.map(String).join(' ')); };
-  setPolicy('strict', allow);
-  setPhase('tunnel-setup');
+// The SDK logs through console. Its lines are read (gateway, exit) and not printed;
+// anything the app prints at the same moment passes through untouched.
+const sdkLog = [];
+const readSdkLine = (line) => {
+  const ws = line.match(/Websocket to "wss?:\/\/([^:/"]+)/i)?.[1];
+  if (ws) announcedGateways.add(ws);
+  sdkLog.push(line);
+  if (sdkLog.length > 400) sdkLog.shift();
+};
+for (const level of ['log', 'info', 'warn', 'debug']) {
+  const orig = console[level];
+  console[level] = (...a) => (inSdkContext() ? readSdkLine(a.map(String).join(' ')) : orig.apply(console, a));
+}
+
+// The tunnel must not keep a finished program alive. Its own timers and sockets are
+// unreferenced, and a counted hold keeps the process up only while a request or a
+// (re)opening is actually in progress.
+const realSetInterval = globalThis.setInterval;
+for (const name of ['setTimeout', 'setInterval']) {
+  const orig = globalThis[name];
+  const wrapped = function (...a) { const t = orig.apply(this, a); if (inSdkContext()) t?.unref?.(); return t; };
+  // util.promisify(setTimeout) relies on this symbol; keep it working.
+  if (orig[util.promisify.custom]) Object.defineProperty(wrapped, util.promisify.custom, { value: orig[util.promisify.custom] });
+  globalThis[name] = wrapped;
+}
+setSocketHook((socket) => { if (inSdkContext()) socket.unref(); });
+let holds = 0; let holdTimer = null;
+const hold = () => {
+  if (holds++ === 0) holdTimer = realSetInterval(() => {}, 2 ** 30); // the real one: never unreferenced
+  let released = false;
+  return () => { if (released) return; released = true; if (--holds === 0) { clearInterval(holdTimer); holdTimer = null; } };
+};
+const pause = (ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?.(); });
+
+async function setup(opts) {
+  generation++;
+  const logFrom = sdkLog.length;
   const t0 = performance.now();
-  console.log = capture; console.info = capture; console.warn = capture; console.debug = capture;
-  try {
-    await setupMixTunnel(opts);
-  } finally {
-    Object.assign(console, saved);
-  }
-  const setupMs = Math.round(performance.now() - t0);
-  setPhase('app');
-  const text = sdkLog.join('\n');
+  // The SDK allows one tunnel per loaded copy, so each reopening loads a new copy.
+  await sdkContext.run(true, async () => {
+    sdk = await import(`${TUNNEL_MODULE}?generation=${generation}`);
+    await sdk.setupMixTunnel(opts);
+  });
+  const text = sdkLog.slice(Math.min(logFrom, sdkLog.length)).join('\n') || sdkLog.join('\n');
   info = {
-    setupMs,
-    entryGatewayId: text.match(/registration with gateway (\S+)/)?.[1] ?? null,
-    entryGatewayHosts: [...learnedEntryHosts],
-    iprCandidates: Number(text.match(/auto-discovered (\d+) IPR/)?.[1] ?? 0) || null,
+    setupMs: Math.round(performance.now() - t0),
+    generation,
+    entryGatewayId: text.match(/registration with gateway (\S+)/)?.[1] ?? info?.entryGatewayId ?? null,
+    entryGatewayHosts: [...announcedGateways],
+    iprCandidates: Number(text.match(/auto-discovered (\d+) IPR/)?.[1] ?? 0) || info?.iprCandidates || null,
     exitIpr: text.match(/IPR connected: (\S+)/)?.[1] ?? null,
   };
   return info;
+}
+
+let setupOpts = {};
+export function openTunnel(opts = {}) {
+  opening ??= (async () => {
+    setupOpts = opts;
+    setPolicy('strict', allow);
+    // Connections opened before the lock would stay usable after it (a keep-alive
+    // socket, a WebSocket). They are closed here, so the lock starts from nothing.
+    const closedAtLock = cutConnections();
+    const before = getPhase();
+    setPhase('tunnel-setup');
+    const release = hold();
+    try { return { ...(await setup(opts)), connectionsClosedAtLock: closedAtLock }; }
+    finally { release(); setPhase(before === 'boot' || before === 'tunnel-setup' ? 'app' : before); }
+  })();
+  return opening;
+}
+
+// Reopens a dead tunnel. One reopening at a time; every waiting request shares it.
+// The lock stays on throughout: a request that arrives now waits or fails, it never
+// goes out directly.
+export function reopenTunnel(reason = 'requested') {
+  reopening ??= (async () => {
+    const started = Date.now();
+    const release = hold();
+    try {
+      if (generation >= MAX_GENERATIONS) throw Object.assign(new Error(`nymwatch: the tunnel was reopened ${MAX_GENERATIONS - 1} times in this process; restart it to continue`), { code: 'ENYMWATCH_RESTART_NEEDED' });
+      try { await Promise.race([sdk?.disconnectMixTunnel?.(), pause(3000)]); } catch {}
+      const next = await setup(setupOpts);
+      recoveries.push({ at: started, reason, ok: true, reopenMs: Date.now() - started, generation: next.generation });
+      return next;
+    } catch (e) {
+      recoveries.push({ at: started, reason, ok: false, reopenMs: Date.now() - started, error: String(e?.message ?? e).slice(0, 120) });
+      throw e;
+    } finally { release(); reopening = null; }
+  })();
+  return reopening;
 }
 
 const rpcMethods = (body) => {
@@ -54,23 +140,89 @@ const rpcMethods = (body) => {
     return (Array.isArray(j) ? j : [j]).map((x) => x.method).filter(Boolean);
   } catch { return []; }
 };
+const TUNNEL_TIMEOUT = 'ENYMWATCH_TUNNEL_TIMEOUT';
+// Only silence or an error from the tunnel itself means the tunnel is dead. An error
+// in how the request was built, or an abort by the caller, does not.
+export const looksLikeDeadTunnel = (e) =>
+  e?.code === TUNNEL_TIMEOUT || /tunnel|timed out|not ready|shut ?down|disconnected/i.test(String(e?.message ?? e));
+
+const sendOnce = async (input, init, timeoutMs) => {
+  // A Request body can be read once; a copy keeps the original for a second attempt.
+  const request = await toMixRequest(typeof input === 'object' && typeof input.clone === 'function' ? input.clone() : input, init);
+  if (reopening && !inSdkContext()) { try { await reopening; } catch {} }
+  const sentOn = generation;
+  const tunnel = await sdk.getMixTunnel();
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error(`nymwatch: no answer through the mixnet in ${timeoutMs} ms`), { code: TUNNEL_TIMEOUT })), timeoutMs); });
+  try { return toResponse(await Promise.race([tunnel.mixFetch(request.url, request.init), timeout])); }
+  catch (e) { try { e.sentOnGeneration = sentOn; } catch {} throw e; }
+  finally { clearTimeout(timer); }
+};
 
 // fetch() over the mixnet, with a ledger of what was sent where.
+//
+// If the tunnel does not answer, it is reopened (twice at most for one request). The
+// request is then sent again only when that is safe: a GET or HEAD, or a JSON-RPC
+// call. Any other request fails with an error after the tunnel is back, because
+// Nymwatch cannot know whether sending it twice does harm.
+// `recover: false` turns reopening off (used to measure the failure itself).
 export async function mixFetch(input, init = {}) {
   if (!info) throw new Error('nymwatch: tunnel is not open');
+  const { recover = true, timeoutMs = REQUEST_TIMEOUT_MS, ...rest } = init ?? {};
+  if (input instanceof URL) input = input.href;
   const url = new URL(typeof input === 'string' ? input : input.url);
-  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method: init.method ?? 'GET', rpc: init.body ? rpcMethods(init.body) : [], ok: false, ms: null };
+  const method = String(rest.method ?? (typeof input === 'object' ? input.method : null) ?? 'GET').toUpperCase();
+  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method, rpc: rest.body ? rpcMethods(rest.body) : [], ok: false, ms: null, attempts: 1 };
   mixLedger.push(rec);
+  if (mixLedger.length > 20_000) mixLedger.shift();
+  const safeToResend = method === 'GET' || method === 'HEAD' || rec.rpc.length > 0;
   const t0 = performance.now();
-  const res = await rawMixFetch(input, { signal: AbortSignal.timeout(90_000), ...init });
-  rec.ms = Math.round(performance.now() - t0);
-  rec.ok = res.ok;
-  rec.status = res.status;
-  return res;
+  const release = hold();
+  const fail = (e) => { rec.ms = Math.round(performance.now() - t0); rec.error = String(e?.message ?? e).slice(0, 120); return e; };
+  try {
+    let res; let last;
+    try { res = await sendOnce(input, rest, timeoutMs); } catch (e) { last = e; }
+    if (!res) {
+      if (rest.signal?.aborted || !recover || !looksLikeDeadTunnel(last)) throw fail(last);
+      // Reopen and send again, twice per tunnel: the first request on a new tunnel sets
+      // up name resolution and TLS inside it and sometimes times out. If the new tunnel
+      // does not answer either (a poor exit), reopen once more to get a different one.
+      for (let round = 0; round < 2 && !res; round++) {
+        // Another request may already have replaced the tunnel this one was sent on.
+        // Then the new tunnel is healthy as far as anyone knows: do not tear it down.
+        if (last?.sentOnGeneration === undefined || last.sentOnGeneration === generation) {
+          try { await reopenTunnel(round === 0 ? String(last?.code ?? last?.message ?? last).slice(0, 80) : 'the reopened tunnel did not answer'); }
+          catch (e2) { last = e2; if (e2?.code === 'ENYMWATCH_RESTART_NEEDED') break; continue; }
+        }
+        if (!safeToResend) throw fail(Object.assign(new Error(`nymwatch: the tunnel was lost while this ${method} request was in flight. It is back, but the request was not sent again because that may not be safe; send it again yourself`), { code: 'ENYMWATCH_NOT_RESENT' }));
+        for (let i = 0; i < 2 && !res; i++) {
+          rec.attempts++;
+          try { res = await sendOnce(input, rest, Math.max(timeoutMs, 30_000)); }
+          catch (e3) { last = e3; if (rest.signal?.aborted || !looksLikeDeadTunnel(e3)) throw fail(e3); }
+        }
+      }
+      if (!res) throw fail(last?.code === 'ENYMWATCH_RESTART_NEEDED' ? last : Object.assign(new Error(`nymwatch: the tunnel was reopened but the request still failed (${String(last?.message ?? last).slice(0, 80)})`), { code: 'ENYMWATCH_TUNNEL_DOWN' }));
+    }
+    rec.ms = Math.round(performance.now() - t0);
+    rec.ok = res.ok;
+    rec.status = res.status;
+    return res;
+  } finally { release(); }
 }
 
+export const getTunnelInfo = () => (info ? { ...info, entryGatewayHosts: [...announcedGateways], hostsOpenedBySdk: [...learnedHosts] } : null);
+export const getRecoveries = () => recoveries.map((r) => ({ ...r }));
 export const getMixLedger = () => mixLedger.map((r) => ({ ...r }));
 export const getSocketLedger = getLedger;
 export async function closeTunnel() {
-  try { await Promise.race([disconnectMixTunnel(), new Promise((r) => setTimeout(r, 5000))]); } catch {}
+  try { await Promise.race([sdk?.disconnectMixTunnel?.(), pause(5000)]); } catch {}
+}
+
+// Says what a host that was contacted directly is, from two independent sources: the
+// guard saw the SDK connect to it, and the SDK itself announced a gateway WebSocket to it.
+export function roleOfDirectHost(host) {
+  if (NYM_BOOTSTRAP_HOSTS.has(host)) return 'nym-api';
+  if (announcedGateways.has(host)) return 'entry-gateway';
+  if (learnedHosts.has(host)) return 'sdk-other';
+  return 'UNEXPECTED';
 }

@@ -29,7 +29,7 @@ for (const flow of FLOWS) {
     console.log(`\n${flow.title}: failed - ${String(e?.shortMessage ?? e?.message ?? e).slice(0, 160)}`);
   }
 }
-const sockets = getSocketLedger().filter((r) => r.kind === 'tcp');
+const sockets = getSocketLedger().filter((r) => r.kind === 'tcp' && !r.blocked);
 const hosts = [...new Set(sockets.map((r) => `${r.host}:${r.port}`))];
 console.log(`\nrequests sent through the mixnet: ${getMixLedger().length}`);
 console.log(`direct connections opened by this process: ${hosts.join(', ')}`);

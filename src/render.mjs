@@ -6,8 +6,19 @@ const yes = (b) => (b ? 'yes' : '**NO**');
 
 const WHY = {
   'nym-api': 'Nym API. The SDK reads the list of gateways and mix nodes from it before a tunnel exists. It learns that this machine uses Nym, not what the wallet asks for.',
-  'entry-gateway': 'Entry gateway of the mixnet. This WebSocket is the tunnel itself. By Nym\'s design the gateway sees this machine\'s IP but not the destination or the content; this report measures only that no other host was contacted.',
+  'entry-gateway': 'Entry gateway of the mixnet: the guard saw the Nym SDK connect to it, and the SDK logged that it opened its gateway WebSocket there. By Nym\'s design the gateway sees this machine\'s IP but not the destination or the content; this report does not look inside that connection.',
+  'sdk-other': 'Opened by the Nym SDK, but the SDK did not name it as its gateway. Not a wallet destination; look at it before trusting this run.',
   UNEXPECTED: 'Not explained. Treat as a leak.',
+};
+
+// The relay flow is "ok" when the signed payload reached the node through the mixnet.
+// Whether the node then accepted it is a different fact, and is printed as such.
+const flowStatus = (f) => {
+  const s = f.sample;
+  if (!s || s.accepted === undefined) return 'ok';
+  if (s.mined) return `ok, mined in block ${s.block}: \`${s.hash}\``;
+  if (s.accepted) return `ok, accepted by the node: \`${s.hash}\``;
+  return `ok, delivered; the node answered: ${String(s.nodeAnswer ?? 'rejected').replaceAll('|', '/')}`;
 };
 
 export function renderMarkdown(r) {
@@ -17,49 +28,70 @@ export function renderMarkdown(r) {
   out.push(`## Result`, '');
   out.push(table(['Check', 'Passed'], [
     ['No wallet destination was reached without the mixnet', yes(r.verdict.noAppDestinationReachedDirectly)],
-    ['Every direct connection is a known Nym endpoint', yes(r.verdict.noUnexpectedClearnetHost)],
+    ['Every direct connection is the Nym API or the gateway the SDK named', yes(r.verdict.noUnexpectedClearnetHost)],
     ['Every deliberate bypass attempt was refused', yes(r.verdict.allProbesRefused)],
+    ['With the tunnel cut, requests failed instead of going out directly', yes(r.verdict.failedClosedWhenTunnelWasCut)],
+    ['The tunnel reopened by itself', yes(r.verdict.tunnelReopenedByItself)],
     ['The source IP seen from outside changed', yes(r.verdict.sourceIpDiffers)],
     ['Every wallet flow worked on BNB Chain', yes(r.verdict.allFlowsWorked)],
   ]), '');
-  out.push(`Requests sent through the mixnet: ${r.totals.mixnetRequests}. Socket, DNS and fetch events recorded while locked: ${r.totals.socketEventsWhileLocked}, of which ${r.totals.refusals} were refusals caused by the probes in section 4.`, '');
+  out.push(`Requests sent through the mixnet: ${r.totals.mixnetRequests}. Socket, DNS and fetch events recorded while locked: ${r.totals.socketEventsWhileLocked}, of which ${r.totals.refusals} were refusals (the ${r.bypassProbes.length} probes in section 4 account for ${r.bypassProbes.reduce((a, p) => a + p.refusalsRecorded, 0)}).`, '');
 
   out.push(`## 1. Outbound flows`, '');
   out.push(table(['Flow', 'Network', 'Destination', 'Route', 'Status'],
-    r.flows.map((f) => [f.title, f.network, `\`${f.destination}\``, f.route, f.failure ? `failed: ${f.failure}` : 'ok'])), '');
+    r.flows.map((f) => [f.title, f.network, `\`${f.destination}\``, f.route, f.failure ? `failed: ${f.failure}` : flowStatus(f)])), '');
   out.push(`What actually went through the tunnel, from the mixnet ledger:`, '');
   out.push(table(['Destination', 'Requests', 'JSON-RPC methods'],
     r.mixnetDestinations.map((d) => [`\`${d.host}\``, String(d.requests), d.rpcMethods.length ? d.rpcMethods.map((m) => `\`${m}\``).join(', ') : '(plain HTTPS)'])), '');
 
   out.push(`## 2. Clearnet exceptions`, '');
-  out.push(`These are all the hosts this process contacted directly while locked, taken from the socket ledger. There are no others.`, '');
+  out.push(`These are all the hosts this process opened a connection to, or looked up, while locked, taken from the guard's ledger.`, '');
   out.push(table(['Host', 'Kind', 'Port', 'Events', 'Why it is not in the mixnet'],
     r.clearnetExceptions.map((e) => [`\`${e.host}\``, e.kind, e.port ?? '-', String(e.count), WHY[e.role]])), '');
-  out.push(`The \`dns\` rows are lookups of those same two names by the system resolver. No wallet destination was ever looked up locally: the ledger has no lookup of an RPC host or of the echo service.`, '');
+  out.push(r.appHostLookups === 0
+    ? `The \`dns\` rows are lookups of those same names by the system resolver. The ledger has no lookup of an RPC host or of the echo service: ${r.appHostLookups} such events.`
+    : `**${r.appHostLookups} lookup(s) of a wallet destination were made locally.**`, '');
 
   out.push(`## 3. Source IP seen by an echo service`, '');
   out.push(table(['Route', `IP reported by ${r.sourceIp.echoService}`], [
     ['without the mixnet', r.sourceIp.withoutMixnet],
     ['with the mixnet', r.sourceIp.withMixnet],
   ]), '');
-  out.push(`The two differ: ${yes(r.sourceIp.differs)}. The direct IP is left out of the published file on purpose; run with \`NYMWATCH_SHOW_IP=1\` to print your own.`, '');
+  out.push(`The two differ: ${yes(r.sourceIp.differs)}.${String(r.sourceIp.withoutMixnet).startsWith('redacted') ? ' The direct IP is left out of the published file on purpose; run with `NYMWATCH_SHOW_IP=1` to print your own.' : ''}`, '');
   out.push(`Tunnel: set up in ${r.tunnel.setupMs} ms, entry gateway \`${r.tunnel.entryGatewayHosts.join(', ')}\`, exit chosen from ${r.tunnel.iprCandidates ?? '?'} candidates.`, '');
 
   out.push(`## 4. Bypass prevention`, '');
-  out.push(`After the tunnel opens, the guard refuses every connection, DNS lookup and fetch that is not the mixnet entry. These probes try to get out anyway, the way a bug or a careless dependency would.`, '');
-  out.push(table(['Attempt', 'What was tried', 'Outcome', 'Refusals recorded'],
-    r.bypassProbes.map((p) => [p.name, p.what, p.outcome, String(p.refusalsRecorded)])), '');
+  out.push(`After the tunnel opens, the guard refuses everything that is not the mixnet entry. These ${r.bypassProbes.length} probes try to get out anyway, the way a bug or a careless dependency would. "Refused" needs two signs: the attempt did not succeed, and the guard's ledger gained a refusal for it.`, '');
+  out.push(table(['#', 'Layer', 'What was tried', 'Outcome', 'Refusals recorded'],
+    r.bypassProbes.map((p, i) => [String(i + 1), p.layer, p.what, p.outcome === 'refused' ? 'refused' : `**${p.outcome}**`, String(p.refusalsRecorded)])), '');
+  out.push(`${r.bypassProbes.filter((p) => p.outcome === 'refused').length} of ${r.bypassProbes.length} refused.`, '');
 
-  out.push(`## 5. Latency`, '');
+  const L = r.tunnelLoss;
+  out.push(`## 5. When the tunnel is lost`, '');
+  out.push(`The report then drops the connection to the entry gateway on purpose (${L.socketsCut} socket closed), as a network change or a gateway restart would. A wallet that falls back to a direct connection at this moment leaks exactly when the user cannot see it.`, '');
+  out.push(table(['Step', 'Measured'], [
+    ['Requests sent while the tunnel was down, with reopening turned off', L.requestsDuringOutage.map((d) => (d.answered ? `**answered** in ${d.ms} ms` : `failed after ${d.ms} ms`)).join('; ')],
+    ['Direct connections to a wallet destination in that time', `${r.leaksDuringOutage}`],
+    ['Next request, with reopening on', L.healed.ok ? `answered (block ${L.healed.block}) after ${L.healed.ms} ms` : `**failed**: ${L.healed.error}`],
+    ['Tunnel reopened', L.recoveries.length ? L.recoveries.map((x) => (x.ok ? `yes, in ${x.reopenMs} ms` : `**no**: ${x.error}`)).join('; ') : 'not needed'],
+    ['From the cut to the first answer', `${L.outageToFirstAnswerMs} ms`],
+  ]), '');
+  out.push(`The Nym SDK does not notice the loss on its own (its state stays "ready") and cannot open a second tunnel in the same loaded copy. Nymwatch detects the silence by timeout, loads a fresh copy of the SDK, and sends the request again. The guard stays in strict mode throughout; nothing in this code path turns it off.`, '');
+
+  out.push(`## 6. Latency`, '');
   out.push(`Milliseconds for the whole flow, median (min-max) over ${r.runsPerFlow} runs. "First call" includes the TLS handshake and name resolution through the mixnet for a destination that has not been used yet.`, '');
   out.push(table(['Flow', 'Without mixnet', 'Mixnet, first call', 'Mixnet, warm'],
     r.latency.map((l) => [l.title, ms(l.direct), l.mixnetFirstCallMs ?? 'n/a', ms(l.mixnet)])), '');
 
-  out.push(`## 6. Limits of this report`, '');
+  out.push(`## 7. Limits of this report`, '');
   out.push([
-    '- The guard covers `net`, `tls`, `http`, `https`, `fetch`, `WebSocket` and `dns.lookup` inside this Node.js process. It does not see child processes, native addons, or `dns.resolve*`, none of which the wallet uses.',
-    '- While the tunnel is being set up, the SDK is allowed to choose its entry gateway. The wallet sends nothing during that window.',
-    '- The baseline in sections 3 and 5 is the only clearnet traffic of this tool, and it happens before the lock. The wallet itself (`npm run wallet`) has no baseline and never uses the clearnet.',
+    '- The guard works inside one Node.js process. It wraps the calls that open an outbound connection (TCP, UDP, every DNS call, `fetch`, `WebSocket`) and refuses child processes, worker threads, native addons and the raw socket bindings outright once locked, because it cannot see inside them. It records calls, not packets. It does not watch inbound listening.',
+    '- "Direct connections during the outage" in section 5 counts the two requests made with reopening turned off. The reopening itself is covered by the first row of the result table, which looks at the whole run.',
+    '- It is a guard in the same process as the code it watches, not a sandbox. Code that sets out to defeat it (for example by restoring a function it saved before the guard loaded) can. It is built to catch mistakes and careless dependencies and to prove what happened, and the guard must be the first import. For a hostile program, add an operating-system firewall rule.',
+    '- A JSON-RPC call that is sent again after the tunnel reopens may reach the RPC twice. For a signed transaction the second copy is rejected as already known, so the caller can see an error for a transaction that was in fact accepted.',
+    `- One process can reopen its tunnel ${r.maxReopenings ?? 23} times; after that it must be restarted.`,
+    '- The entry gateway is not known in advance: it is whatever host the SDK itself connects to, from its setup call or from work that follows from it. The wallet\'s own code runs outside that context and cannot add a host, including while the tunnel is being reopened.',
+    '- The baseline in sections 3 and 6 is the only clearnet traffic of this tool, and it happens before the lock. The wallet itself (`npm run wallet`) has no baseline and never uses the clearnet.',
     '- The mixnet hides who is asking. It does not hide the address being asked about from the RPC provider at the exit.',
   ].join('\n'), '');
   return out.join('\n');
