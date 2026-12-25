@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- The only network permission on this page: the Nym API and WebSocket gateways,
-     used by the tunnel worker. No RPC host is allowed. After the tunnel is up the
-     page adds a second policy that removes even this from the document itself. -->
+<!-- The network permission of this page before the tunnel is up: the Nym API over
+     HTTPS, and WebSocket connections. The policy cannot name the WebSocket host,
+     because the Nym gateway is chosen at run time; no RPC host is allowed over HTTPS,
+     and the page sends nothing of its own in this phase. Once the tunnel is up the
+     page adds a second policy that takes even this away from the document itself. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; connect-src https://validator.nymtech.net wss: blob: data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Nymwatch - a BNB Chain wallet that only speaks through the Nym mixnet</title>
@@ -39,7 +41,7 @@
 
   <section class="card">
     <h2>3. Where the traffic went</h2>
-    <p>Every request this page has made, as it happened. There is no other traffic: the page has no permission to make any.</p>
+    <p>Every request this page has made, as it happened. Once the page is locked it has no permission to fetch or open a socket itself.</p>
     <table id="ledger">
       <thead><tr><th>#</th><th>Destination</th><th>What</th><th>Route</th><th>Time</th></tr></thead>
       <tbody></tbody>
@@ -49,13 +51,14 @@
 
   <section class="card">
     <h2>4. Try to get around it</h2>
-    <p>This button makes the page attempt to reach the RPC and an IP echo service directly, in five different ways, the way a bug or a careless library would. The browser must refuse each one.</p>
+    <p>This button makes the page attempt to reach the RPC and an IP echo service directly, in seventeen different ways, the way a bug or a careless library would. Each one gets an address of its own, and counts as refused only when the browser reports a refusal for that address.</p>
     <button id="probe" type="button" disabled>Run the bypass attempts</button>
     <table id="probes">
       <thead><tr><th>Attempt</th><th>Outcome</th></tr></thead>
       <tbody></tbody>
     </table>
     <p id="probe-status" class="status"></p>
+    <p class="note">One attempt is expected to get out, and is shown as such. An attempt that gives no result either way is shown as "no result" and is not counted as stopped. A web page has no way to switch WebRTC off: Chrome ignores the policy directive for it. Nymwatch removes WebRTC from its own window, so a library that reaches for it fails, but code written to escape can take a fresh copy from a new empty frame and ask a STUN server for your address over UDP. The same goes for navigation: no policy stops a script from sending the whole page to another address, though that is visible to you. The wallet contains no such code and loads no third-party script. If the page itself could be hostile, use the command-line wallet, where the guard also covers UDP.</p>
   </section>
 </main>
 

@@ -29,3 +29,4 @@ td.mono, td code { font-family: ui-monospace,Consolas,monospace; font-size: 13px
 #ledger td:nth-child(5) { white-space: nowrap; }
 .pill.mix { background: rgba(76,195,138,.15); color: var(--ok); } .pill.no { background: rgba(255,107,107,.15); color: var(--bad); }
 footer { padding-bottom: 48px; color: var(--dim); font-size: 13px; }
+.note { font-size: .88em; opacity: .8; margin-top: .6em; }
