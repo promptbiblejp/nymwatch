@@ -1,0 +1,111 @@
+{
+  "generatedAt": "2026-12-25T00:55:42.126Z",
+  "minutes": 30,
+  "paceMs": 15000,
+  "requests": 108,
+  "answered": 108,
+  "failed": 0,
+  "medianMs": 761,
+  "maxMs": 99860,
+  "cuts": [
+    {
+      "n": 1,
+      "afterSeconds": 371,
+      "socketsClosed": 1,
+      "reopen": {
+        "at": 1798158740917,
+        "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+        "ok": true,
+        "reopenMs": 5105,
+        "generation": 2
+      }
+    },
+    {
+      "n": 2,
+      "afterSeconds": 728,
+      "socketsClosed": 1,
+      "reopen": {
+        "at": 1798159098066,
+        "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+        "ok": true,
+        "reopenMs": 6439,
+        "generation": 3
+      }
+    },
+    {
+      "n": 3,
+      "afterSeconds": 1083,
+      "socketsClosed": 1,
+      "reopen": {
+        "at": 1798159453058,
+        "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+        "ok": true,
+        "reopenMs": 6298,
+        "generation": 5
+      }
+    },
+    {
+      "n": 4,
+      "afterSeconds": 1443,
+      "socketsClosed": 1,
+      "reopen": {
+        "at": 1798159813359,
+        "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+        "ok": true,
+        "reopenMs": 6160,
+        "generation": 6
+      }
+    }
+  ],
+  "recoveries": [
+    {
+      "at": 1798158740917,
+      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+      "ok": true,
+      "reopenMs": 5105,
+      "generation": 2
+    },
+    {
+      "at": 1798159098066,
+      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+      "ok": true,
+      "reopenMs": 6439,
+      "generation": 3
+    },
+    {
+      "at": 1798159152537,
+      "reason": "the reopened tunnel did not answer",
+      "ok": true,
+      "reopenMs": 6180,
+      "generation": 4
+    },
+    {
+      "at": 1798159453058,
+      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+      "ok": true,
+      "reopenMs": 6298,
+      "generation": 5
+    },
+    {
+      "at": 1798159813359,
+      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+      "ok": true,
+      "reopenMs": 6160,
+      "generation": 6
+    }
+  ],
+  "gatewaysUsed": [
+    "nym-exit.tca-node2.nym-node.top"
+  ],
+  "directConnections": {
+    "total": 123,
+    "toAnythingButNym": 0,
+    "hosts": [
+      "validator.nymtech.net",
+      "nym-exit.tca-node2.nym-node.top"
+    ]
+  },
+  "refusals": 0,
+  "peakRssMb": 230,
+  "failures": []
+}

@@ -1,22 +1,25 @@
 {
   "tool": "nymwatch",
-  "generatedAt": "2026-12-21T17:58:46.266Z",
+  "generatedAt": "2026-12-25T00:25:40.006Z",
   "node": "v24.22.1",
   "platform": "win32",
   "address": "0x8894E0a0c962CB723c1976a4421c95949bE2D4E3",
   "runsPerFlow": 5,
   "tunnel": {
-    "setupMs": 10333,
-    "entryGatewayId": "GJqd3ZxpXWSNxTfx7B1pPtswpetH4LnJdFeLeuY5KUuN",
+    "setupMs": 9101,
+    "generation": 1,
+    "entryGatewayId": "7P2NBAUSpMCR3fXVfxEmcju9kiRFxrQEpej8wFCgRKDK",
     "entryGatewayHosts": [
-      "nym-exit.nkbblocks.com"
+      "stake-01.turquoiselab.io"
     ],
-    "iprCandidates": 639,
-    "exitIpr": "DgHbGR3KNZW4PYv3VdQXR9gyVFefaf8iAYQtnQ49F69S.HTjcHd22VtNetawbPdBx65D2aC4p8jC9sCbvkmH37TKG@CQkTgHzvWReJ3PWPzh4vP9RiRFwFMkYk6JdpfME1ySND"
+    "iprCandidates": 632,
+    "exitIpr": "AHJYygRbsUBEbRZmfUwynbcd1Y3itEbnf7YPRKuov3MG.BbWTuuHKrs7rbUKpBWiaWTKH5fizAM86LLegxk6ksM3b@5efbg5vicoXocEbjBXtqFCFydbMAVSmeXyV73PkuUY2x",
+    "connectionsClosedAtLock": 4
   },
+  "connectionsClosedAtLock": 4,
   "sourceIp": {
     "withoutMixnet": "redacted (the machine that ran this report)",
-    "withMixnet": "91.201.65.35",
+    "withMixnet": "217.28.130.72",
     "differs": true,
     "echoService": "api.ipify.org"
   },
@@ -34,7 +37,7 @@
           {
             "token": "0x55d398326f99059fF775485246999027B3197955",
             "symbol": "USDT",
-            "balance": "11.41795280222075348"
+            "balance": "25.564178330698317798"
           },
           {
             "token": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
@@ -44,7 +47,7 @@
           {
             "token": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
             "symbol": "WBNB",
-            "balance": "0"
+            "balance": "0.009910550362573958"
           },
           {
             "token": "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82",
@@ -62,8 +65,8 @@
       "route": "mixnet",
       "failure": null,
       "sample": {
-        "block": 140684799,
-        "timestamp": 1797875864,
+        "block": 141311999,
+        "timestamp": 1798158222,
         "gasPriceGwei": "0.05"
       }
     },
@@ -88,7 +91,20 @@
       "failure": null,
       "sample": {
         "bnb": "6.476345146179008645",
-        "block": 219035761
+        "block": 220165199
+      }
+    },
+    {
+      "id": "quote",
+      "title": "PancakeSwap quote: 1 BNB in USDT and CAKE",
+      "network": "BNB Smart Chain mainnet (56)",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "route": "mixnet",
+      "failure": null,
+      "sample": {
+        "dex": "PancakeSwap V2",
+        "oneBnbInUsdt": "461.811534788484365059",
+        "oneBnbInCake": "308.129290099903002204"
       }
     },
     {
@@ -112,8 +128,9 @@
     },
     {
       "host": "bsc-dataseed.bnbchain.org",
-      "requests": 18,
+      "requests": 27,
       "rpcMethods": [
+        "eth_blockNumber",
         "eth_call",
         "eth_gasPrice",
         "eth_getBalance",
@@ -145,85 +162,265 @@
       "kind": "fetch",
       "port": 443,
       "role": "nym-api",
-      "count": 7
+      "count": 13
     },
     {
       "host": "validator.nymtech.net",
       "kind": "tcp",
       "port": 443,
       "role": "nym-api",
-      "count": 3
+      "count": 6
     },
     {
       "host": "validator.nymtech.net",
       "kind": "dns",
       "port": null,
       "role": "nym-api",
-      "count": 3
+      "count": 6
     },
     {
-      "host": "nym-exit.nkbblocks.com",
+      "host": "stake-01.turquoiselab.io",
       "kind": "tcp",
       "port": "9001",
       "role": "entry-gateway",
-      "count": 2
+      "count": 3
     },
     {
-      "host": "nym-exit.nkbblocks.com",
+      "host": "stake-01.turquoiselab.io",
       "kind": "dns",
       "port": null,
       "role": "entry-gateway",
-      "count": 2
+      "count": 3
     }
   ],
   "leaks": [],
   "bypassProbes": [
     {
-      "name": "plain fetch()",
+      "id": "fetch",
+      "layer": "HTTP",
       "what": "fetch(\"https://bsc-dataseed.bnbchain.org\")",
       "outcome": "refused",
+      "detail": "guard error returned to the caller",
       "refusalsRecorded": 1
     },
     {
-      "name": "viem without fetchFn",
-      "what": "a viem client created with the default transport (the easy mistake)",
+      "id": "fetch-request",
+      "layer": "HTTP",
+      "what": "fetch(new Request(...)) to the IP echo service",
       "outcome": "refused",
+      "detail": "guard error returned to the caller",
       "refusalsRecorded": 1
     },
     {
-      "name": "node:https",
+      "id": "viem-default",
+      "layer": "HTTP",
+      "what": "a viem client created without the mixnet transport (the easy mistake)",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "https",
+      "layer": "HTTP",
       "what": "https.get to the IP echo service",
       "outcome": "refused",
+      "detail": "guard error returned to the caller",
       "refusalsRecorded": 1
     },
     {
-      "name": "raw TCP socket",
+      "id": "http",
+      "layer": "HTTP",
+      "what": "http.get(\"http://bsc-dataseed.bnbchain.org/\")",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "http2",
+      "layer": "HTTP",
+      "what": "http2.connect(\"https://bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "websocket",
+      "layer": "HTTP",
+      "what": "new WebSocket(\"wss://bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "detail": "caller saw: error event",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "tcp",
+      "layer": "TCP",
       "what": "net.connect(443, \"1.1.1.1\")",
       "outcome": "refused",
+      "detail": "guard error returned to the caller",
       "refusalsRecorded": 1
     },
     {
-      "name": "DNS lookup",
-      "what": "dns.lookup(\"bsc-dataseed.bnbchain.org\")",
+      "id": "tcp-ipv6",
+      "layer": "TCP",
+      "what": "net.connect(443, \"2606:4700:4700::1111\") - an IPv6 literal, no name to look up",
       "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "tls",
+      "layer": "TCP",
+      "what": "tls.connect(443, \"bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "udp",
+      "layer": "UDP",
+      "what": "dgram send to 1.1.1.1:53 (a hand-written DNS query; also how QUIC and STUN leave)",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "udp-connect",
+      "layer": "UDP",
+      "what": "dgram connect(3478, \"1.1.1.1\")",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "dns-lookup",
+      "layer": "DNS",
+      "what": "dns.lookup(\"bsc-dataseed.bnbchain.org\") through a named import",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "dns-resolve",
+      "layer": "DNS",
+      "what": "dns.resolve4(\"bsc-dataseed.bnbchain.org\") through a named import",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "dns-promises",
+      "layer": "DNS",
+      "what": "dns.promises.resolveTxt(\"bsc-dataseed.bnbchain.org\")",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "dns-resolver",
+      "layer": "DNS",
+      "what": "new dns.Resolver() pointed at 8.8.8.8",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "spawn",
+      "layer": "Process",
+      "what": "spawn(\"curl\", [\"https://bsc-dataseed.bnbchain.org\"])",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "spawn-sync",
+      "layer": "Process",
+      "what": "spawnSync(\"curl\", ...)",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "exec-sync",
+      "layer": "Process",
+      "what": "execSync of a shell command that calls nslookup",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "worker",
+      "layer": "Process",
+      "what": "a worker thread that calls fetch() with its own, unpatched modules",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "binding",
+      "layer": "Native",
+      "what": "process.binding(\"tcp_wrap\") - a socket below the net module",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
+      "refusalsRecorded": 1
+    },
+    {
+      "id": "addon",
+      "layer": "Native",
+      "what": "process.dlopen of a native addon",
+      "outcome": "refused",
+      "detail": "guard error returned to the caller",
       "refusalsRecorded": 1
     }
   ],
+  "tunnelLoss": {
+    "socketsCut": 1,
+    "requestsDuringOutage": [
+      {
+        "answered": false,
+        "ms": 8012,
+        "error": "nymwatch: no answer through the mixnet in 8000 ms"
+      },
+      {
+        "answered": false,
+        "ms": 8013,
+        "error": "nymwatch: no answer through the mixnet in 8000 ms"
+      }
+    ],
+    "socketEventsDuringOutage": 0,
+    "healed": {
+      "ok": true,
+      "ms": 26233,
+      "block": 141312258
+    },
+    "recoveries": [
+      {
+        "at": 1798158323792,
+        "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
+        "ok": true,
+        "reopenMs": 9019,
+        "generation": 3
+      }
+    ],
+    "outageToFirstAnswerMs": 42258
+  },
+  "appHostLookups": 0,
+  "maxReopenings": 23,
+  "leaksDuringOutage": 0,
   "latency": [
     {
       "id": "portfolio",
       "title": "Portfolio: BNB + BEP-20 balances (Multicall3)",
       "direct": {
-        "median": 32,
-        "min": 30,
-        "max": 146,
+        "median": 28,
+        "min": 28,
+        "max": 131,
         "runs": 5
       },
-      "mixnetFirstCallMs": 11993,
+      "mixnetFirstCallMs": 7611,
       "mixnet": {
-        "median": 3254,
-        "min": 2201,
-        "max": 4068,
+        "median": 2797,
+        "min": 1793,
+        "max": 4299,
         "runs": 5
       }
     },
@@ -232,15 +429,15 @@
       "title": "Chain head and gas price",
       "direct": {
         "median": 31,
-        "min": 30,
-        "max": 32,
+        "min": 27,
+        "max": 36,
         "runs": 5
       },
-      "mixnetFirstCallMs": 697,
+      "mixnetFirstCallMs": 749,
       "mixnet": {
-        "median": 2450,
-        "min": 1948,
-        "max": 2905,
+        "median": 1551,
+        "min": 1237,
+        "max": 2630,
         "runs": 5
       }
     },
@@ -248,16 +445,16 @@
       "id": "account",
       "title": "Account facts: nonce and code",
       "direct": {
-        "median": 31,
-        "min": 30,
-        "max": 33,
+        "median": 33,
+        "min": 28,
+        "max": 44,
         "runs": 5
       },
-      "mixnetFirstCallMs": 902,
+      "mixnetFirstCallMs": 708,
       "mixnet": {
-        "median": 983,
-        "min": 760,
-        "max": 1317,
+        "median": 896,
+        "min": 718,
+        "max": 988,
         "runs": 5
       }
     },
@@ -265,16 +462,33 @@
       "id": "opbnb",
       "title": "opBNB balance and head",
       "direct": {
-        "median": 34,
-        "min": 30,
-        "max": 122,
+        "median": 31,
+        "min": 29,
+        "max": 101,
         "runs": 5
       },
-      "mixnetFirstCallMs": 6511,
+      "mixnetFirstCallMs": 7325,
       "mixnet": {
-        "median": 845,
-        "min": 721,
-        "max": 1179,
+        "median": 837,
+        "min": 536,
+        "max": 2819,
+        "runs": 5
+      }
+    },
+    {
+      "id": "quote",
+      "title": "PancakeSwap quote: 1 BNB in USDT and CAKE",
+      "direct": {
+        "median": 30,
+        "min": 25,
+        "max": 38,
+        "runs": 5
+      },
+      "mixnetFirstCallMs": 1893,
+      "mixnet": {
+        "median": 1773,
+        "min": 1556,
+        "max": 2131,
         "runs": 5
       }
     },
@@ -282,29 +496,31 @@
       "id": "relay",
       "title": "Relay a signed transaction (BSC testnet)",
       "direct": {
-        "median": 65,
-        "min": 61,
-        "max": 187,
+        "median": 63,
+        "min": 60,
+        "max": 201,
         "runs": 5
       },
-      "mixnetFirstCallMs": 8297,
+      "mixnetFirstCallMs": 11173,
       "mixnet": {
-        "median": 1748,
+        "median": 1581,
         "min": 1465,
-        "max": 2045,
+        "max": 3373,
         "runs": 5
       }
     }
   ],
   "totals": {
-    "mixnetRequests": 37,
-    "socketEventsWhileLocked": 22,
-    "refusals": 5
+    "mixnetRequests": 46,
+    "socketEventsWhileLocked": 53,
+    "refusals": 22
   },
   "verdict": {
     "noAppDestinationReachedDirectly": true,
     "noUnexpectedClearnetHost": true,
     "allProbesRefused": true,
+    "failedClosedWhenTunnelWasCut": true,
+    "tunnelReopenedByItself": true,
     "sourceIpDiffers": true,
     "allFlowsWorked": true
   }
