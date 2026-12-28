@@ -76,7 +76,7 @@ export function renderMarkdown(r) {
     ['Tunnel reopened', L.recoveries.length ? L.recoveries.map((x) => (x.ok ? `yes, in ${x.reopenMs} ms` : `**no**: ${x.error}`)).join('; ') : 'not needed'],
     ['From the cut to the first answer', `${L.outageToFirstAnswerMs} ms`],
   ]), '');
-  out.push(`The Nym SDK does not notice the loss on its own (its state stays "ready") and cannot open a second tunnel in the same loaded copy. Nymwatch detects the silence by timeout, loads a fresh copy of the SDK, and sends the request again. The guard stays in strict mode throughout; nothing in this code path turns it off.`, '');
+  out.push(`The Nym SDK does not notice the loss on its own (its state stays "ready") and cannot open a second tunnel in the same loaded copy. Nymwatch detects the silence by timeout, checks with one small request that the tunnel really is dead and not just slow with a large answer (up to 12 s), then loads a fresh copy of the SDK and sends the request again. The guard stays in strict mode throughout; nothing in this code path turns it off.`, '');
 
   out.push(`## 6. Latency`, '');
   out.push(`Milliseconds for the whole flow, median (min-max) over ${r.runsPerFlow} runs. "First call" includes the TLS handshake and name resolution through the mixnet for a destination that has not been used yet.`, '');

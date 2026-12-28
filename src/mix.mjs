@@ -13,6 +13,14 @@ const REQUEST_TIMEOUT_MS = Number.isFinite(envMs) && envMs >= 1000 ? envMs : 30_
 // Each reopening loads a fresh copy of the SDK (about 20 MB that is never given back),
 // so the number of reopenings in one process is capped.
 export const MAX_GENERATIONS = 24;
+// A large answer is slow through a mixnet (measured: 444 kB in 92 s), and the SDK gives
+// no progress while it arrives. So silence past the timeout is not taken as a dead
+// tunnel straight away: a tiny request is sent first. If that one is answered, the
+// tunnel is alive and the original request keeps waiting, up to this cap.
+const envMax = Number(process.env.NYMWATCH_MAX_WAIT_MS);
+const MAX_WAIT_MS = Number.isFinite(envMax) && envMax >= 1000 ? envMax : 300_000;
+const envProbe = Number(process.env.NYMWATCH_PROBE_MS);
+const PROBE_MS = Number.isFinite(envProbe) && envProbe >= 1000 ? envProbe : 12_000;
 
 const learnedHosts = new Set(); // hosts the SDK itself connected to
 const announcedGateways = new Set(); // hosts the SDK said it opened a gateway WebSocket to
@@ -146,17 +154,48 @@ const TUNNEL_TIMEOUT = 'ENYMWATCH_TUNNEL_TIMEOUT';
 export const looksLikeDeadTunnel = (e) =>
   e?.code === TUNNEL_TIMEOUT || /tunnel|timed out|not ready|shut ?down|disconnected/i.test(String(e?.message ?? e));
 
-const sendOnce = async (input, init, timeoutMs) => {
+const TIMED_OUT = Symbol('timed out');
+export const SLOW_ANSWER = 'ENYMWATCH_ANSWER_TOO_SLOW';
+// Waits for `work`. Each time timeoutMs passes without an answer, probe() is asked
+// whether the tunnel still works. Alive: keep waiting (the answer is slow, not lost).
+// Not alive, or no probe given: fail with the timeout error, which makes the caller
+// reopen the tunnel. Past maxWaitMs it fails with a different error, which does not.
+export async function awaitAnswer(work, { timeoutMs, maxWaitMs = MAX_WAIT_MS, probe = null, onSlow = null }) {
+  const started = Date.now();
+  const done = work.then((value) => ({ value }), (error) => ({ error }));
+  for (;;) {
+    let timer;
+    const first = await Promise.race([done, new Promise((r) => { timer = setTimeout(r, timeoutMs, TIMED_OUT); })]);
+    clearTimeout(timer);
+    if (first !== TIMED_OUT) { if ('error' in first) throw first.error; return first.value; }
+    const waited = Date.now() - started;
+    const silent = () => Object.assign(new Error(`nymwatch: no answer through the mixnet in ${waited} ms`), { code: TUNNEL_TIMEOUT });
+    if (!probe) throw silent();
+    const alive = await Promise.race([done.then(() => 'answered'), Promise.resolve().then(probe).catch(() => false)]);
+    if (alive === 'answered') continue;
+    if (!alive) throw silent();
+    onSlow?.(waited);
+    if (Date.now() - started >= maxWaitMs) throw Object.assign(new Error(`nymwatch: the mixnet is working, but this answer has not arrived after ${Math.round((Date.now() - started) / 1000)} s. It is probably large: ask for less, or raise NYMWATCH_MAX_WAIT_MS`), { code: SLOW_ANSWER });
+  }
+}
+
+const sendOnce = async (input, init, timeoutMs, { probe: mayProbe = false, rec = null } = {}) => {
   // A Request body can be read once; a copy keeps the original for a second attempt.
   const request = await toMixRequest(typeof input === 'object' && typeof input.clone === 'function' ? input.clone() : input, init);
   if (reopening && !inSdkContext()) { try { await reopening; } catch {} }
   const sentOn = generation;
   const tunnel = await sdk.getMixTunnel();
-  let timer;
-  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error(`nymwatch: no answer through the mixnet in ${timeoutMs} ms`), { code: TUNNEL_TIMEOUT })), timeoutMs); });
-  try { return toResponse(await Promise.race([tunnel.mixFetch(request.url, request.init), timeout])); }
+  // The probe: any HTTP answer at all from the same server, within PROBE_MS.
+  const origin = new URL(request.url).origin;
+  const probe = !mayProbe ? null : async () => {
+    if (rec) rec.probes = (rec.probes ?? 0) + 1;
+    let timer;
+    try { await Promise.race([tunnel.mixFetch(`${origin}/`, { method: 'HEAD', headers: {} }), new Promise((_, rej) => { timer = setTimeout(rej, PROBE_MS, new Error('probe unanswered')); })]); return true; }
+    catch { return false; }
+    finally { clearTimeout(timer); }
+  };
+  try { return toResponse(await awaitAnswer(tunnel.mixFetch(request.url, request.init), { timeoutMs, probe, onSlow: () => { if (rec) rec.slow = true; } })); }
   catch (e) { try { e.sentOnGeneration = sentOn; } catch {} throw e; }
-  finally { clearTimeout(timer); }
 };
 
 // fetch() over the mixnet, with a ledger of what was sent where.
@@ -168,11 +207,11 @@ const sendOnce = async (input, init, timeoutMs) => {
 // `recover: false` turns reopening off (used to measure the failure itself).
 export async function mixFetch(input, init = {}) {
   if (!info) throw new Error('nymwatch: tunnel is not open');
-  const { recover = true, timeoutMs = REQUEST_TIMEOUT_MS, ...rest } = init ?? {};
+  const { recover = true, timeoutMs = REQUEST_TIMEOUT_MS, via = 'fetch', ...rest } = init ?? {};
   if (input instanceof URL) input = input.href;
   const url = new URL(typeof input === 'string' ? input : input.url);
   const method = String(rest.method ?? (typeof input === 'object' ? input.method : null) ?? 'GET').toUpperCase();
-  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method, rpc: rest.body ? rpcMethods(rest.body) : [], ok: false, ms: null, attempts: 1 };
+  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method, rpc: rest.body ? rpcMethods(rest.body) : [], ok: false, ms: null, attempts: 1, via };
   mixLedger.push(rec);
   if (mixLedger.length > 20_000) mixLedger.shift();
   const safeToResend = method === 'GET' || method === 'HEAD' || rec.rpc.length > 0;
@@ -181,7 +220,7 @@ export async function mixFetch(input, init = {}) {
   const fail = (e) => { rec.ms = Math.round(performance.now() - t0); rec.error = String(e?.message ?? e).slice(0, 120); return e; };
   try {
     let res; let last;
-    try { res = await sendOnce(input, rest, timeoutMs); } catch (e) { last = e; }
+    try { res = await sendOnce(input, rest, timeoutMs, { probe: recover, rec }); } catch (e) { last = e; }
     if (!res) {
       if (rest.signal?.aborted || !recover || !looksLikeDeadTunnel(last)) throw fail(last);
       // Reopen and send again, twice per tunnel: the first request on a new tunnel sets
@@ -197,7 +236,7 @@ export async function mixFetch(input, init = {}) {
         if (!safeToResend) throw fail(Object.assign(new Error(`nymwatch: the tunnel was lost while this ${method} request was in flight. It is back, but the request was not sent again because that may not be safe; send it again yourself`), { code: 'ENYMWATCH_NOT_RESENT' }));
         for (let i = 0; i < 2 && !res; i++) {
           rec.attempts++;
-          try { res = await sendOnce(input, rest, Math.max(timeoutMs, 30_000)); }
+          try { res = await sendOnce(input, rest, Math.max(timeoutMs, 30_000), { probe: true, rec }); }
           catch (e3) { last = e3; if (rest.signal?.aborted || !looksLikeDeadTunnel(e3)) throw fail(e3); }
         }
       }
