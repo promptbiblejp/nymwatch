@@ -20,31 +20,33 @@ npm test
 npm run demo
 ```
 
-`npm run demo` is `node --import ./src/register.mjs examples/agent.mjs`. [`examples/agent.mjs`](examples/agent.mjs) is an ordinary agent: plain viem with its `http` transport, not one line about Nym. It asks PancakeSwap for a price, reads a balance, and then makes a mistake real code makes, a helper that uses `node:https` instead of `fetch`. Run it without the flag (`node examples/agent.mjs`) and it talks to the RPC directly. Run it with the flag:
+`npm run demo` is `node --import ./src/register.mjs examples/agent.mjs`. [`examples/agent.mjs`](examples/agent.mjs) is an ordinary agent: plain viem with its `http` transport, not one line about Nym. It asks PancakeSwap for a price, reads a balance, calls a helper that uses `node:https` instead of `fetch` (as ethers and axios do), and then makes a mistake real code makes: it opens a WebSocket for a block subscription. Run it without the flag (`node examples/agent.mjs`) and it talks to the RPC directly. Run it with the flag:
 
 ```
-[nymwatch] tunnel ready in 9566 ms; fetch() now goes through the mixnet, everything else is refused
-the outside world sees this agent as: 152.53.0.11
-PancakeSwap: 1 BNB = 461.23 USDT
-balance: 0.0009 BNB
-side channel: refused by nymwatch
-[nymwatch] 3 request(s) through the mixnet to 2 host(s); 1 direct attempt(s) refused; direct connections only to Nym: yes
+[nymwatch] tunnel ready in 11425 ms; fetch() now goes through the mixnet, http.request() and https.request() too, everything else is refused
+the outside world sees this agent as: <IP of a mixnet exit>
+PancakeSwap: 1 BNB = 457.45 USDT
+balance: 0.0010 BNB
+a helper using node:https is seen as: <IP of a mixnet exit>
+side channel: the WebSocket was refused by nymwatch
+[nymwatch] 4 request(s) through the mixnet to 2 host(s); 1 direct attempt(s) refused; direct connections only to Nym: yes
 [nymwatch] report: nymwatch-report.json
 ```
 
-The price and the balance arrived through a mixnet exit. The mistake was refused before a packet left, and it is in the report. The program then ends by itself; the tunnel does not keep it alive.
+The price, the balance and the `node:https` helper all arrived through a mixnet exit. The WebSocket was refused before a packet left, and it is in the report. The program then ends by itself; the tunnel does not keep it alive.
 
 ## What is in here
 
 | Part | What it does |
 | --- | --- |
-| `node --import ./src/register.mjs your.mjs` | Puts an existing Node.js program behind the mixnet with no code change. `fetch()` goes through the tunnel; other attempts to open a connection are refused; a routing report for that program is written on exit. |
+| `node --import ./src/register.mjs your.mjs` | Puts an existing Node.js program behind the mixnet with no code change. `fetch()`, `http.request()` and `https.request()` go through the tunnel; other attempts to open a connection are refused; a routing report for that program is written on exit. |
 | `nymHttp()` from [`src/viem.mjs`](src/viem.mjs) | A viem transport for code you do control. Use it where you would use `http()`. |
 | `npm run wallet -- <address>` | A watch-only BNB Chain wallet built on the above: balances, BEP-20 tokens, a PancakeSwap quote, gas, account facts, opBNB, and relaying a signed transaction. |
 | `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/nymwatch/. No build step, no CDN, no wallet connection. |
 | `npm run report` | Runs every flow with and without the mixnet, attacks its own guard, cuts its own tunnel, and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm run soak` | A long watch with the tunnel cut on purpose several times. Writes [`out/soak.md`](out/soak.md). |
-| `npm test` | 123 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
+| `compat/` | Eleven real libraries (ethers 6 and 5, web3.js, axios, node-fetch, cross-fetch, got, ky, superagent, undici, ws), unchanged, run under Nymwatch against BNB Chain. Writes [`out/compat.md`](out/compat.md). |
+| `npm test` | 144 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
 
 ## The routing report
 
@@ -83,11 +85,53 @@ The "Try to get around it" button makes seventeen attempts and shows the result 
 
 Live page: https://promptbiblejp.github.io/nymwatch/
 
+## Libraries that do not use fetch
+
+A lot of Node.js code never calls `fetch`. ethers, axios, web3.js (through node-fetch), got and superagent build their requests with `http.request()` or `https.request()`. A guard that only refuses those calls is safe, but the program then has to be changed before it runs behind the mixnet at all.
+
+Under `register.mjs` those two calls are answered by the tunnel instead ([`src/bridge.mjs`](src/bridge.mjs)). The request the library built is sent with the same mixnet fetch, and the library gets back an ordinary `http.IncomingMessage`. No socket is opened for it, so nothing leaves directly, and the report marks each destination with the way the request came in (`fetch`, `node:http`, `node:https`).
+
+Measured through the real mixnet with the libraries themselves, unchanged, against BNB Smart Chain mainnet ([`out/compat.md`](out/compat.md) has every row; `cd compat && npm install && npm run compat` produces your own):
+
+| Library | Cases | Without the bridge | With the bridge |
+| --- | --- | --- | --- |
+| ethers 6.18 | block number, balance, PancakeSwap quote; six calls in one batch; a full block; a node error | refused | 4 of 4 through the mixnet |
+| ethers 5.8 | block number and balance; four calls at once | refused | 2 of 2 |
+| web3.js 4.16 | block number, balance, chain id; a contract read; `BatchRequest` | refused | 3 of 3 |
+| axios 1.23 | POST; five at once; a redirect; a 404; a timeout; an abort; a stream | refused | 7 of 7 |
+| node-fetch 3.3 | POST; a redirect; an abort | refused | 3 of 3 |
+| cross-fetch 4.1 | POST | refused | 1 of 1 |
+| got 14.6 | POST; a redirect with a timeout set; a 404 | refused | 3 of 3 |
+| superagent 10.4 | POST; a redirect with a query string; a 404 | refused | 3 of 3 |
+| ky 1.14 | POST (ky uses `fetch`) | 1 of 1 | 1 of 1 |
+| undici 7.30, the npm package | `request()`, which opens its own TLS socket | refused | refused |
+| ws 8.23 | a WebSocket to a BNB Chain node | refused | refused |
+
+In total 1 of 27 HTTP cases worked before and 27 of 27 work now; the two that cannot be carried are refused both times; connections to anything but Nym: 0 in both runs. Worked is read from Nymwatch's ledger, not from the library: the case's own check held and the requests are in the mixnet ledger.
+
+The same was first measured with Node's own `http` and `https` modules, 12 of 12:
+
+| Check | Result |
+| --- | --- |
+| `https.get` to an IP echo service | answered, sees a mixnet exit |
+| `https.request` POST, `eth_blockNumber` on BNB Smart Chain | answered |
+| The same with `Accept-Encoding: gzip, deflate, br` | answered, readable |
+| `https.request` POST, `eth_chainId` on opBNB | `0xcc` |
+| A full block with its transactions (123 kB) | complete, 65 transactions, 32.8 s |
+| Plain `http.request` | answered |
+| A redirect | returned as 301 with its `Location`, not followed, as Node does |
+| `HEAD` | status, no body |
+| Raw TCP, raw TLS, a WebSocket upgrade through `https.request`, the built-in `WebSocket` | all four still refused |
+
+What is not carried, and is still refused: WebSocket, CONNECT, Unix sockets and pipes, a caller's own `createConnection`, HTTP/2, and a library that opens its own TCP or TLS socket. What differs from a real socket: a mixnet request is one message each way, so a body is sent when the request ends and the answer arrives in one piece; there is no streaming, and the `agent` option is ignored. `NYMWATCH_BRIDGE=0` turns the bridge off, and those calls are refused as before.
+
 ## When the tunnel is lost
 
 A wallet that falls back to a direct connection when the tunnel drops leaks at the one moment the user cannot see it. Nymwatch has no fallback: the guard stays in strict mode, and a request either waits for the tunnel or fails.
 
 The Nym SDK does not notice a lost gateway connection on its own (its state stays "ready") and cannot open a second tunnel in the same loaded copy. Nymwatch detects the silence by timeout, loads a fresh copy of the SDK, opens a new tunnel, and, if that one does not answer either, tries once more with another. A request is then sent again only when that is safe: a GET, or a JSON-RPC call. Any other request fails with a clear error once the tunnel is back, because Nymwatch cannot know whether sending it twice does harm.
+
+A slow answer is not a lost tunnel. A large answer takes long through a mixnet (measured: a 444 kB block in 92 s), and the SDK reports no progress while it arrives. Treating that silence as a dead tunnel threw away a working tunnel and lost the answer. So when the timeout passes, Nymwatch first sends a tiny request to the same server. If that is answered within 12 seconds the tunnel is alive, and the original request keeps waiting, up to five minutes (`NYMWATCH_MAX_WAIT_MS`). Only when the tiny request gets no answer either is the tunnel reopened. The price is that a real loss is noticed up to 12 seconds later (`NYMWATCH_PROBE_MS`).
 
 `npm run report` cuts the tunnel once and measures this; `npm run soak` does it repeatedly over a longer watch. Results are in [`out/routing-report.md`](out/routing-report.md) section 5 and [`out/soak.md`](out/soak.md).
 
@@ -106,7 +150,7 @@ Without changing the program, from a clone of this repository:
 node --import /path/to/nymwatch/src/register.mjs your-agent.mjs
 ```
 
-`NYMWATCH_REPORT=path` chooses where the report goes (by default `nymwatch-report.json` in the folder you start it from); `NYMWATCH_QUIET=1` silences the status lines. Code that uses `fetch` (viem's `http` transport, most SDKs) goes through the mixnet. Code that opens connections any other way is refused, which is the point: you find out. Give your client a timeout of 30 seconds or more; the first request through a mixnet takes around ten.
+`NYMWATCH_REPORT=path` chooses where the report goes (by default `nymwatch-report.json` in the folder you start it from); `NYMWATCH_QUIET=1` silences the status lines. Code that uses `fetch` (viem's `http` transport, most SDKs) or `http.request()` / `https.request()` goes through the mixnet. Code that opens connections any other way is refused, which is the point: you find out. Give your client a timeout of 30 seconds or more; the first request through a mixnet takes around ten.
 
 In code you control:
 
@@ -127,8 +171,7 @@ const client = createPublicClient({ chain: bsc, transport: nymHttp('https://bsc-
 - The guard lives in the same process as the code it watches. It is not a sandbox. Code that sets out to defeat it can (for example by keeping a reference to a function taken before the guard loaded), so the guard must be the first import, and against a hostile program you also want an operating-system firewall rule. It is built to catch mistakes and careless dependencies, and to prove what happened.
 - It records calls that open connections, not packets. It does not watch inbound listening, and it does not see file access to network shares.
 - Once locked, it refuses child processes, worker threads and native addons outright, because it cannot see inside them. A program that needs them will not run under `register.mjs`. A `fetch` to `localhost` is sent through the mixnet like any other, so it does not reach your own machine, and other connections to `localhost` are refused; `data:` and `blob:` fetches work.
-- ethers is not supported under `register.mjs`: it uses its own HTTP client, which is refused.
-- One process can reopen its tunnel 23 times (each reopening loads a fresh copy of the SDK, about 20 MB). After that it stops with a clear error and must be restarted. In the 30-minute watch the tunnel went silent by itself once, so a process that runs for days needs a supervisor that restarts it.
+- One process can reopen its tunnel 23 times (each reopening loads a fresh copy of the SDK, about 20 MB). After that it stops with a clear error and must be restarted. In one of two 30-minute watches the tunnel went silent by itself once, so a process that runs for days needs a supervisor that restarts it.
 - A JSON-RPC call that is sent again after a reopening may reach the RPC twice. For a signed transaction the second copy is rejected as already known, so the caller can see an error for a transaction that was in fact accepted; check by hash.
 - In the browser, WebRTC and navigation cannot be switched off by a page (see above).
 
