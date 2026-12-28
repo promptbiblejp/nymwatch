@@ -5,7 +5,7 @@ import util from 'node:util';
 import dns from 'node:dns';
 import http from 'node:http';
 import { BLOCK_CODE, setPolicy, setPhase, getLedger, getCounts, cutConnections } from '../src/guard.mjs';
-import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS } from '../src/mix.mjs';
+import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS, awaitAnswer, SLOW_ANSWER } from '../src/mix.mjs';
 
 setPhase('test');
 
@@ -70,4 +70,36 @@ test('when the ledger holds only refusals, the newest allowed event is still kep
   assert.ok(getLedger().length <= 20_000);
   assert.ok(getCounts().dropped > 0);
   setPolicy('strict', () => false);
+});
+
+// A slow answer is not a dead tunnel.
+const after = (ms, value) => new Promise((r) => setTimeout(r, ms, value));
+test('an answer inside the timeout is returned, and an error from the tunnel is passed on, without a probe', async () => {
+  let probes = 0; const probe = async () => { probes++; return true; };
+  assert.equal(await awaitAnswer(after(5, 'ok'), { timeoutMs: 200, probe }), 'ok');
+  await assert.rejects(awaitAnswer(Promise.reject(new Error('tunnel error: boom')), { timeoutMs: 200, probe }), /boom/);
+  assert.equal(probes, 0);
+});
+test('silence with no probe, a probe that says dead, or a probe that throws is a dead tunnel', async () => {
+  for (const probe of [null, async () => false, async () => { throw new Error('x'); }]) {
+    const err = await awaitAnswer(new Promise(() => {}), { timeoutMs: 15, probe }).catch((e) => e);
+    assert.equal(err.code, 'ENYMWATCH_TUNNEL_TIMEOUT');
+    assert.ok(looksLikeDeadTunnel(err));
+  }
+});
+test('a slow answer is waited for when the probe says the tunnel is alive', async () => {
+  let probes = 0; const slow = [];
+  const value = await awaitAnswer(after(90, 'large answer'), { timeoutMs: 20, probe: async () => { probes++; return true; }, onSlow: (ms) => slow.push(ms) });
+  assert.equal(value, 'large answer');
+  assert.ok(probes >= 2 && probes <= 5, String(probes));
+  assert.equal(slow.length, probes);
+});
+test('an answer that arrives while the probe is out is returned', async () => {
+  assert.equal(await awaitAnswer(after(30, 'just in time'), { timeoutMs: 20, probe: () => after(500, false) }), 'just in time');
+});
+test('past the cap, a working tunnel gives a slow-answer error that does not cause a reopening', async () => {
+  const err = await awaitAnswer(new Promise(() => {}), { timeoutMs: 10, maxWaitMs: 35, probe: async () => true }).catch((e) => e);
+  assert.equal(err.code, SLOW_ANSWER);
+  assert.equal(looksLikeDeadTunnel(err), false);
+  assert.match(err.message, /NYMWATCH_MAX_WAIT_MS/);
 });
