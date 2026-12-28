@@ -1,0 +1,464 @@
+{
+  "tool": "nymwatch/compat",
+  "generatedAt": "2026-12-28T06:54:47.538Z",
+  "node": "v24.22.1",
+  "bridge": true,
+  "versions": {
+    "ethers6": "6.18.0",
+    "ethers5": "5.8.0",
+    "web3": "4.16.0",
+    "axios": "1.23.0",
+    "node-fetch": "3.3.2",
+    "cross-fetch": "4.1.0",
+    "got": "14.6.6",
+    "ky": "1.14.3",
+    "superagent": "10.4.2",
+    "undici": "7.30.5",
+    "ws": "8.23.4"
+  },
+  "totals": {
+    "cases": 29,
+    "throughMixnet": 27,
+    "ofCarriable": 27,
+    "refusedAsExpected": 2,
+    "ofNotCarriable": 2,
+    "failed": 0,
+    "leaks": 0
+  },
+  "rows": [
+    {
+      "library": "ethers v6",
+      "what": "block number, balance, PancakeSwap quote",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 3,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 7573,
+      "error": null
+    },
+    {
+      "library": "ethers v6",
+      "what": "six calls at once (sent as one batch)",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 4692,
+      "error": null
+    },
+    {
+      "library": "ethers v6",
+      "what": "a full block with its transactions (a large answer)",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 13766,
+      "error": null
+    },
+    {
+      "library": "ethers v6",
+      "what": "the node's error for an unknown method reaches the caller",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 729,
+      "error": null
+    },
+    {
+      "library": "ethers v5",
+      "what": "block number and balance",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 1657,
+      "error": null
+    },
+    {
+      "library": "ethers v5",
+      "what": "four calls at once",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 4,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 8348,
+      "error": null
+    },
+    {
+      "library": "web3.js v4",
+      "what": "block number, balance, chain id",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 3,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 2406,
+      "error": null
+    },
+    {
+      "library": "web3.js v4",
+      "what": "contract read: PancakeSwap quote",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 840,
+      "error": null
+    },
+    {
+      "library": "web3.js v4",
+      "what": "BatchRequest",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 739,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "POST a JSON-RPC call",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 710,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "five requests at once, each gets its own answer",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 5,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 5553,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "follows a redirect",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 14912,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "a 404 is an error with a readable status",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 469,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "a 50 ms timeout is reported as a timeout",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 63,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "AbortController cancels the request",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 30,
+      "error": null
+    },
+    {
+      "library": "axios",
+      "what": "responseType: stream",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 2789,
+      "error": null
+    },
+    {
+      "library": "node-fetch v3",
+      "what": "POST a JSON-RPC call",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 795,
+      "error": null
+    },
+    {
+      "library": "node-fetch v3",
+      "what": "follows a redirect",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 3783,
+      "error": null
+    },
+    {
+      "library": "node-fetch v3",
+      "what": "AbortController cancels the request",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 49,
+      "error": null
+    },
+    {
+      "library": "cross-fetch",
+      "what": "POST a JSON-RPC call",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 2896,
+      "error": null
+    },
+    {
+      "library": "got",
+      "what": "POST a JSON-RPC call",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 974,
+      "error": null
+    },
+    {
+      "library": "got",
+      "what": "follows a redirect, with a request timeout set",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 1295,
+      "error": null
+    },
+    {
+      "library": "got",
+      "what": "a 404 is an error with a readable status",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 606,
+      "error": null
+    },
+    {
+      "library": "ky",
+      "what": "POST a JSON-RPC call (ky uses fetch)",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "fetch",
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 2382,
+      "error": null
+    },
+    {
+      "library": "superagent",
+      "what": "POST a JSON-RPC call",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "fetch",
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 526,
+      "error": null
+    },
+    {
+      "library": "superagent",
+      "what": "follows a redirect, with a query string",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 1537,
+      "error": null
+    },
+    {
+      "library": "superagent",
+      "what": "a 404 is an error with a readable status",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "fetch",
+        "node:https"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 709,
+      "error": null
+    },
+    {
+      "library": "undici (the npm package)",
+      "what": "request(): opens its own TLS socket",
+      "expect": "refused",
+      "outcome": "refused, nothing left directly",
+      "requestsThroughMixnet": 0,
+      "via": [],
+      "refusedAttempts": 1,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 62,
+      "error": null
+    },
+    {
+      "library": "ws",
+      "what": "a WebSocket to a BNB Chain node",
+      "expect": "refused",
+      "outcome": "refused, nothing left directly",
+      "requestsThroughMixnet": 0,
+      "via": [],
+      "refusedAttempts": 1,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 7,
+      "error": null
+    }
+  ]
+}

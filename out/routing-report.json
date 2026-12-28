@@ -1,25 +1,25 @@
 {
   "tool": "nymwatch",
-  "generatedAt": "2026-12-25T00:25:40.006Z",
+  "generatedAt": "2026-12-28T05:19:23.419Z",
   "node": "v24.22.1",
   "platform": "win32",
   "address": "0x8894E0a0c962CB723c1976a4421c95949bE2D4E3",
   "runsPerFlow": 5,
   "tunnel": {
-    "setupMs": 9101,
+    "setupMs": 9471,
     "generation": 1,
-    "entryGatewayId": "7P2NBAUSpMCR3fXVfxEmcju9kiRFxrQEpej8wFCgRKDK",
+    "entryGatewayId": "9jid5yGFCJSRuMDd5YD6FweL8G9srDJsZ1yrUEsi6ibv",
     "entryGatewayHosts": [
-      "stake-01.turquoiselab.io"
+      "uzo17.turquoiselab.io"
     ],
-    "iprCandidates": 632,
-    "exitIpr": "AHJYygRbsUBEbRZmfUwynbcd1Y3itEbnf7YPRKuov3MG.BbWTuuHKrs7rbUKpBWiaWTKH5fizAM86LLegxk6ksM3b@5efbg5vicoXocEbjBXtqFCFydbMAVSmeXyV73PkuUY2x",
+    "iprCandidates": 626,
+    "exitIpr": "Esnn97QpTkFsY4hrx7ifDaNTTYKpeWk5XU6cK2G6ZU6N.DpwrBQdtaJXQgaLSeT3VfKW6sAQ2WVRNVfhMyxzmccxp@CRrLDzZi88zFDUg7sAyw3KYr4K3yKudEY5byLyh2NZ3x",
     "connectionsClosedAtLock": 4
   },
   "connectionsClosedAtLock": 4,
   "sourceIp": {
     "withoutMixnet": "redacted (the machine that ran this report)",
-    "withMixnet": "217.28.130.72",
+    "withMixnet": "169.58.55.94",
     "differs": true,
     "echoService": "api.ipify.org"
   },
@@ -32,12 +32,12 @@
       "route": "mixnet",
       "failure": null,
       "sample": {
-        "bnb": "0.00091566525",
+        "bnb": "0.00101566525",
         "tokens": [
           {
             "token": "0x55d398326f99059fF775485246999027B3197955",
             "symbol": "USDT",
-            "balance": "25.564178330698317798"
+            "balance": "25.844079680087295134"
           },
           {
             "token": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
@@ -65,8 +65,8 @@
       "route": "mixnet",
       "failure": null,
       "sample": {
-        "block": 141311999,
-        "timestamp": 1798158222,
+        "block": 141926669,
+        "timestamp": 1798434962,
         "gasPriceGwei": "0.05"
       }
     },
@@ -91,7 +91,7 @@
       "failure": null,
       "sample": {
         "bnb": "6.476345146179008645",
-        "block": 220165199
+        "block": 221272189
       }
     },
     {
@@ -103,8 +103,8 @@
       "failure": null,
       "sample": {
         "dex": "PancakeSwap V2",
-        "oneBnbInUsdt": "461.811534788484365059",
-        "oneBnbInCake": "308.129290099903002204"
+        "oneBnbInUsdt": "456.473140061289900291",
+        "oneBnbInCake": "303.729507291224365317"
       }
     },
     {
@@ -179,14 +179,14 @@
       "count": 6
     },
     {
-      "host": "stake-01.turquoiselab.io",
+      "host": "uzo17.turquoiselab.io",
       "kind": "tcp",
       "port": "9001",
       "role": "entry-gateway",
       "count": 3
     },
     {
-      "host": "stake-01.turquoiselab.io",
+      "host": "uzo17.turquoiselab.io",
       "kind": "dns",
       "port": null,
       "role": "entry-gateway",
@@ -377,31 +377,31 @@
     "requestsDuringOutage": [
       {
         "answered": false,
-        "ms": 8012,
-        "error": "nymwatch: no answer through the mixnet in 8000 ms"
+        "ms": 8003,
+        "error": "nymwatch: no answer through the mixnet in 8003 ms"
       },
       {
         "answered": false,
-        "ms": 8013,
-        "error": "nymwatch: no answer through the mixnet in 8000 ms"
+        "ms": 8008,
+        "error": "nymwatch: no answer through the mixnet in 8008 ms"
       }
     ],
     "socketEventsDuringOutage": 0,
     "healed": {
       "ok": true,
-      "ms": 26233,
-      "block": 141312258
+      "ms": 71378,
+      "block": 141927111
     },
     "recoveries": [
       {
-        "at": 1798158323792,
+        "at": 1798435114066,
         "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
         "ok": true,
-        "reopenMs": 9019,
-        "generation": 3
+        "reopenMs": 31129,
+        "generation": 2
       }
     ],
-    "outageToFirstAnswerMs": 42258
+    "outageToFirstAnswerMs": 87389
   },
   "appHostLookups": 0,
   "maxReopenings": 23,
@@ -411,16 +411,16 @@
       "id": "portfolio",
       "title": "Portfolio: BNB + BEP-20 balances (Multicall3)",
       "direct": {
-        "median": 28,
-        "min": 28,
-        "max": 131,
+        "median": 36,
+        "min": 31,
+        "max": 121,
         "runs": 5
       },
-      "mixnetFirstCallMs": 7611,
+      "mixnetFirstCallMs": 26097,
       "mixnet": {
-        "median": 2797,
-        "min": 1793,
-        "max": 4299,
+        "median": 5513,
+        "min": 2189,
+        "max": 5980,
         "runs": 5
       }
     },
@@ -429,15 +429,15 @@
       "title": "Chain head and gas price",
       "direct": {
         "median": 31,
-        "min": 27,
-        "max": 36,
+        "min": 30,
+        "max": 33,
         "runs": 5
       },
-      "mixnetFirstCallMs": 749,
+      "mixnetFirstCallMs": 4025,
       "mixnet": {
-        "median": 1551,
-        "min": 1237,
-        "max": 2630,
+        "median": 2545,
+        "min": 2340,
+        "max": 6351,
         "runs": 5
       }
     },
@@ -445,16 +445,16 @@
       "id": "account",
       "title": "Account facts: nonce and code",
       "direct": {
-        "median": 33,
-        "min": 28,
-        "max": 44,
+        "median": 37,
+        "min": 24,
+        "max": 37,
         "runs": 5
       },
-      "mixnetFirstCallMs": 708,
+      "mixnetFirstCallMs": 670,
       "mixnet": {
-        "median": 896,
-        "min": 718,
-        "max": 988,
+        "median": 805,
+        "min": 651,
+        "max": 2240,
         "runs": 5
       }
     },
@@ -462,16 +462,16 @@
       "id": "opbnb",
       "title": "opBNB balance and head",
       "direct": {
-        "median": 31,
+        "median": 35,
         "min": 29,
-        "max": 101,
+        "max": 113,
         "runs": 5
       },
-      "mixnetFirstCallMs": 7325,
+      "mixnetFirstCallMs": 11364,
       "mixnet": {
-        "median": 837,
-        "min": 536,
-        "max": 2819,
+        "median": 952,
+        "min": 759,
+        "max": 1140,
         "runs": 5
       }
     },
@@ -480,15 +480,15 @@
       "title": "PancakeSwap quote: 1 BNB in USDT and CAKE",
       "direct": {
         "median": 30,
-        "min": 25,
-        "max": 38,
+        "min": 26,
+        "max": 37,
         "runs": 5
       },
-      "mixnetFirstCallMs": 1893,
+      "mixnetFirstCallMs": 3173,
       "mixnet": {
-        "median": 1773,
-        "min": 1556,
-        "max": 2131,
+        "median": 3149,
+        "min": 1403,
+        "max": 4482,
         "runs": 5
       }
     },
@@ -497,15 +497,15 @@
       "title": "Relay a signed transaction (BSC testnet)",
       "direct": {
         "median": 63,
-        "min": 60,
-        "max": 201,
+        "min": 61,
+        "max": 171,
         "runs": 5
       },
-      "mixnetFirstCallMs": 11173,
+      "mixnetFirstCallMs": 18411,
       "mixnet": {
-        "median": 1581,
-        "min": 1465,
-        "max": 3373,
+        "median": 1966,
+        "min": 1630,
+        "max": 3377,
         "runs": 5
       }
     }

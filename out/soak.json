@@ -1,111 +1,104 @@
 {
-  "generatedAt": "2026-12-25T00:55:42.126Z",
+  "generatedAt": "2026-12-28T05:50:02.979Z",
   "minutes": 30,
   "paceMs": 15000,
   "requests": 108,
   "answered": 108,
   "failed": 0,
-  "medianMs": 761,
-  "maxMs": 99860,
+  "medianMs": 726,
+  "maxMs": 65474,
   "cuts": [
     {
       "n": 1,
-      "afterSeconds": 371,
+      "afterSeconds": 369,
       "socketsClosed": 1,
       "reopen": {
-        "at": 1798158740917,
+        "at": 1798435608478,
         "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
         "ok": true,
-        "reopenMs": 5105,
+        "reopenMs": 8469,
         "generation": 2
       }
     },
     {
       "n": 2,
-      "afterSeconds": 728,
+      "afterSeconds": 735,
       "socketsClosed": 1,
       "reopen": {
-        "at": 1798159098066,
+        "at": 1798435974135,
         "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
         "ok": true,
-        "reopenMs": 6439,
+        "reopenMs": 6874,
         "generation": 3
       }
     },
     {
       "n": 3,
-      "afterSeconds": 1083,
+      "afterSeconds": 1094,
       "socketsClosed": 1,
       "reopen": {
-        "at": 1798159453058,
+        "at": 1798436333608,
         "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
         "ok": true,
-        "reopenMs": 6298,
-        "generation": 5
+        "reopenMs": 7123,
+        "generation": 4
       }
     },
     {
       "n": 4,
-      "afterSeconds": 1443,
+      "afterSeconds": 1450,
       "socketsClosed": 1,
       "reopen": {
-        "at": 1798159813359,
+        "at": 1798436689267,
         "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
         "ok": true,
-        "reopenMs": 6160,
-        "generation": 6
+        "reopenMs": 7350,
+        "generation": 5
       }
     }
   ],
   "recoveries": [
     {
-      "at": 1798158740917,
+      "at": 1798435608478,
       "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
       "ok": true,
-      "reopenMs": 5105,
+      "reopenMs": 8469,
       "generation": 2
     },
     {
-      "at": 1798159098066,
+      "at": 1798435974135,
       "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
       "ok": true,
-      "reopenMs": 6439,
+      "reopenMs": 6874,
       "generation": 3
     },
     {
-      "at": 1798159152537,
-      "reason": "the reopened tunnel did not answer",
+      "at": 1798436333608,
+      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
       "ok": true,
-      "reopenMs": 6180,
+      "reopenMs": 7123,
       "generation": 4
     },
     {
-      "at": 1798159453058,
+      "at": 1798436689267,
       "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
       "ok": true,
-      "reopenMs": 6298,
+      "reopenMs": 7350,
       "generation": 5
-    },
-    {
-      "at": 1798159813359,
-      "reason": "ENYMWATCH_TUNNEL_TIMEOUT",
-      "ok": true,
-      "reopenMs": 6160,
-      "generation": 6
     }
   ],
   "gatewaysUsed": [
-    "nym-exit.tca-node2.nym-node.top"
+    "gateway3.lunardao.net"
   ],
   "directConnections": {
-    "total": 123,
+    "total": 118,
     "toAnythingButNym": 0,
     "hosts": [
       "validator.nymtech.net",
-      "nym-exit.tca-node2.nym-node.top"
+      "gateway3.lunardao.net"
     ]
   },
   "refusals": 0,
-  "peakRssMb": 230,
+  "peakRssMb": 194,
   "failures": []
 }
