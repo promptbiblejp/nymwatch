@@ -1,6 +1,6 @@
 {
   "tool": "nymwatch/compat",
-  "generatedAt": "2026-12-29T16:23:12.923Z",
+  "generatedAt": "2026-12-29T18:05:44.232Z",
   "node": "v24.22.1",
   "bridge": true,
   "versions": {
@@ -14,14 +14,16 @@
     "ky": "1.14.3",
     "superagent": "10.4.2",
     "undici": "7.30.5",
+    "undici6": "6.29.2",
+    "undici5": "5.29.0",
     "ws": "8.23.4"
   },
   "totals": {
-    "cases": 35,
-    "throughMixnet": 33,
-    "ofCarriable": 33,
-    "refusedAsExpected": 2,
-    "ofNotCarriable": 2,
+    "cases": 50,
+    "throughMixnet": 46,
+    "ofCarriable": 46,
+    "refusedAsExpected": 4,
+    "ofNotCarriable": 4,
     "failed": 0,
     "leaks": 0
   },
@@ -38,7 +40,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 13592,
+      "ms": 8233,
       "error": null
     },
     {
@@ -53,7 +55,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 20573,
+      "ms": 5053,
       "error": null
     },
     {
@@ -68,7 +70,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 56023,
+      "ms": 18204,
       "error": null
     },
     {
@@ -83,7 +85,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 950,
+      "ms": 646,
       "error": null
     },
     {
@@ -98,7 +100,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 1760,
+      "ms": 1899,
       "error": null
     },
     {
@@ -113,7 +115,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 10886,
+      "ms": 6642,
       "error": null
     },
     {
@@ -128,7 +130,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 2307,
+      "ms": 2807,
       "error": null
     },
     {
@@ -143,7 +145,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 1054,
+      "ms": 1007,
       "error": null
     },
     {
@@ -158,7 +160,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 808,
+      "ms": 859,
       "error": null
     },
     {
@@ -173,7 +175,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 2277,
+      "ms": 831,
       "error": null
     },
     {
@@ -188,7 +190,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 10458,
+      "ms": 6342,
       "error": null
     },
     {
@@ -203,7 +205,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 25055,
+      "ms": 14077,
       "error": null
     },
     {
@@ -218,7 +220,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 614,
+      "ms": 883,
       "error": null
     },
     {
@@ -248,7 +250,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 34,
+      "ms": 33,
       "error": null
     },
     {
@@ -263,7 +265,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 3091,
+      "ms": 3310,
       "error": null
     },
     {
@@ -278,7 +280,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 775,
+      "ms": 910,
       "error": null
     },
     {
@@ -293,7 +295,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 1488,
+      "ms": 1798,
       "error": null
     },
     {
@@ -308,7 +310,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 42,
+      "ms": 47,
       "error": null
     },
     {
@@ -323,7 +325,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 2654,
+      "ms": 3574,
       "error": null
     },
     {
@@ -338,7 +340,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 947,
+      "ms": 1027,
       "error": null
     },
     {
@@ -353,7 +355,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 4654,
+      "ms": 1416,
       "error": null
     },
     {
@@ -368,7 +370,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 786,
+      "ms": 718,
       "error": null
     },
     {
@@ -383,7 +385,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 789,
+      "ms": 737,
       "error": null
     },
     {
@@ -398,7 +400,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 837,
+      "ms": 932,
       "error": null
     },
     {
@@ -413,7 +415,7 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 2308,
+      "ms": 3059,
       "error": null
     },
     {
@@ -428,11 +430,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 871,
+      "ms": 788,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "request(): the chain id",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -443,11 +445,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 802,
+      "ms": 786,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "request(): six calls at once",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -458,11 +460,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 36690,
+      "ms": 9950,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "its own fetch(): the latest block",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -473,11 +475,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 3092,
+      "ms": 1010,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "stream(): an answer written to a stream",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -488,11 +490,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 986,
+      "ms": 864,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "follows a redirect with its redirect interceptor",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -503,11 +505,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 2991,
+      "ms": 1603,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "a 404 is an answer with a readable status",
       "expect": "mixnet",
       "outcome": "through the mixnet",
@@ -518,11 +520,11 @@
       "refusedAttempts": 0,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 574,
+      "ms": 778,
       "error": null
     },
     {
-      "library": "undici (the npm package)",
+      "library": "undici 7",
       "what": "an Agent of its own: opens its own TLS socket",
       "expect": "refused",
       "outcome": "refused, nothing left directly",
@@ -535,6 +537,227 @@
       "error": null
     },
     {
+      "library": "undici 6",
+      "what": "request(): the chain id",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 762,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "request(): six calls at once",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 6,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 8496,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "its own fetch(): the latest block",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 875,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "stream(): an answer written to a stream",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 591,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "follows a redirect with its redirect interceptor",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 1576,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "follows a redirect with its maxRedirections option",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 1938,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "a 404 is an answer with a readable status",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 654,
+      "error": null
+    },
+    {
+      "library": "undici 6",
+      "what": "an Agent of its own: opens its own TLS socket",
+      "expect": "refused",
+      "outcome": "refused, nothing left directly",
+      "requestsThroughMixnet": 0,
+      "via": [],
+      "refusedAttempts": 1,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 3,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "request(): the chain id",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 742,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "request(): six calls at once",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 6,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 8361,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "its own fetch(): the latest block",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 936,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "stream(): an answer written to a stream",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 663,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "follows a redirect with its maxRedirections option",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 2,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 2255,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "a 404 is an answer with a readable status",
+      "expect": "mixnet",
+      "outcome": "through the mixnet",
+      "requestsThroughMixnet": 1,
+      "via": [
+        "undici"
+      ],
+      "refusedAttempts": 0,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 882,
+      "error": null
+    },
+    {
+      "library": "undici 5",
+      "what": "an Agent of its own: opens its own TLS socket",
+      "expect": "refused",
+      "outcome": "refused, nothing left directly",
+      "requestsThroughMixnet": 0,
+      "via": [],
+      "refusedAttempts": 1,
+      "directToAnythingButNym": [],
+      "tunnelReopened": 0,
+      "ms": 4,
+      "error": null
+    },
+    {
       "library": "ws",
       "what": "a WebSocket to a BNB Chain node",
       "expect": "refused",
@@ -544,7 +767,7 @@
       "refusedAttempts": 1,
       "directToAnythingButNym": [],
       "tunnelReopened": 0,
-      "ms": 17,
+      "ms": 14,
       "error": null
     }
   ]
