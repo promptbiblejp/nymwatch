@@ -39,14 +39,14 @@ The price, the balance and the `node:https` helper all arrived through a mixnet 
 
 | Part | What it does |
 | --- | --- |
-| `node --import ./src/register.mjs your.mjs` | Puts an existing Node.js program behind the mixnet with no code change. `fetch()`, `http.request()` and `https.request()` go through the tunnel; other attempts to open a connection are refused; a routing report for that program is written on exit. |
+| `node --import ./src/register.mjs your.mjs` | Puts an existing Node.js program behind the mixnet with no code change. `fetch()`, `http.request()`, `https.request()` and the undici package go through the tunnel; other attempts to open a connection are refused; a routing report for that program is written on exit. |
 | `nymHttp()` from [`src/viem.mjs`](src/viem.mjs) | A viem transport for code you do control. Use it where you would use `http()`. |
 | `npm run wallet -- <address>` | A watch-only BNB Chain wallet built on the above: balances, BEP-20 tokens, a PancakeSwap quote, gas, account facts, opBNB, and relaying a signed transaction. |
 | `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/nymwatch/. No build step, no CDN, no wallet connection. |
 | `npm run report` | Runs every flow with and without the mixnet, attacks its own guard, cuts its own tunnel, and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm run soak` | A long watch with the tunnel cut on purpose several times. Writes [`out/soak.md`](out/soak.md). |
 | `compat/` | Eleven real libraries (ethers 6 and 5, web3.js, axios, node-fetch, cross-fetch, got, ky, superagent, undici, ws), unchanged, run under Nymwatch against BNB Chain. Writes [`out/compat.md`](out/compat.md). |
-| `npm test` | 144 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
+| `npm test` | 160 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
 
 ## The routing report
 
@@ -89,7 +89,9 @@ Live page: https://promptbiblejp.github.io/nymwatch/
 
 A lot of Node.js code never calls `fetch`. ethers, axios, web3.js (through node-fetch), got and superagent build their requests with `http.request()` or `https.request()`. A guard that only refuses those calls is safe, but the program then has to be changed before it runs behind the mixnet at all.
 
-Under `register.mjs` those two calls are answered by the tunnel instead ([`src/bridge.mjs`](src/bridge.mjs)). The request the library built is sent with the same mixnet fetch, and the library gets back an ordinary `http.IncomingMessage`. No socket is opened for it, so nothing leaves directly, and the report marks each destination with the way the request came in (`fetch`, `node:http`, `node:https`).
+Under `register.mjs` those two calls are answered by the tunnel instead ([`src/bridge.mjs`](src/bridge.mjs)). The request the library built is sent with the same mixnet fetch, and the library gets back an ordinary `http.IncomingMessage`. No socket is opened for it, so nothing leaves directly, and the report marks each destination with the way the request came in (`fetch`, `node:http`, `node:https`, `undici`).
+
+The undici package is the third way out. Its `request()`, `stream()` and its own `fetch()` never touch `http.request()`; undici opens the TLS socket itself. But every copy of undici, the one inside Node.js and the ones from npm, asks one shared place where to send a request: the global dispatcher. Under `register.mjs` that dispatcher is Nymwatch's ([`src/dispatcher.mjs`](src/dispatcher.mjs)): it sends the request with the mixnet fetch and hands the answer back through the handler undici gave it, so undici's own redirect and retry interceptors keep working on top.
 
 Measured through the real mixnet with the libraries themselves, unchanged, against BNB Smart Chain mainnet ([`out/compat.md`](out/compat.md) has every row; `cd compat && npm install && npm run compat` produces your own):
 
@@ -104,10 +106,13 @@ Measured through the real mixnet with the libraries themselves, unchanged, again
 | got 14.6 | POST; a redirect with a timeout set; a 404 | refused | 3 of 3 |
 | superagent 10.4 | POST; a redirect with a query string; a 404 | refused | 3 of 3 |
 | ky 1.14 | POST (ky uses `fetch`) | 1 of 1 | 1 of 1 |
-| undici 7.30, the npm package | `request()`, which opens its own TLS socket | refused | refused |
+| undici 7.30, the npm package | `request()`; six at once; its own `fetch()`; `stream()`; a redirect through its redirect interceptor; a 404 | refused | 6 of 6 |
+| undici 7.30 with an `Agent` of its own | `request()` with `dispatcher: new Agent()`, which opens its own TLS socket | refused | refused |
 | ws 8.23 | a WebSocket to a BNB Chain node | refused | refused |
 
-In total 1 of 27 HTTP cases worked before and 27 of 27 work now; the two that cannot be carried are refused both times; connections to anything but Nym: 0 in both runs. Worked is read from Nymwatch's ledger, not from the library: the case's own check held and the requests are in the mixnet ledger.
+In total 1 of 33 HTTP cases worked before and 33 of 33 work now; the two that cannot be carried are refused both times; connections to anything but Nym: 0 in both runs. Worked is read from Nymwatch's ledger, not from the library: the case's own check held and the requests are in the mixnet ledger.
+
+The tunnel was also cut on purpose, twice, while undici, `fetch` and `https.request` were in use under `register.mjs`: 12 of 12 requests were answered, the first after each cut once the tunnel was back, and nothing left directly.
 
 The same was first measured with Node's own `http` and `https` modules, 12 of 12:
 
@@ -123,7 +128,7 @@ The same was first measured with Node's own `http` and `https` modules, 12 of 12
 | `HEAD` | status, no body |
 | Raw TCP, raw TLS, a WebSocket upgrade through `https.request`, the built-in `WebSocket` | all four still refused |
 
-What is not carried, and is still refused: WebSocket, CONNECT, Unix sockets and pipes, a caller's own `createConnection`, HTTP/2, and a library that opens its own TCP or TLS socket. What differs from a real socket: a mixnet request is one message each way, so a body is sent when the request ends and the answer arrives in one piece; there is no streaming, and the `agent` option is ignored. `NYMWATCH_BRIDGE=0` turns the bridge off, and those calls are refused as before.
+What is not carried, and is still refused: WebSocket, CONNECT, Unix sockets and pipes, a caller's own `createConnection`, HTTP/2, and a library that opens its own TCP or TLS socket. undici is carried only when it uses the global dispatcher: a request sent through an `Agent`, `Pool`, `Client` or `ProxyAgent` the program made itself is refused. What differs from a real socket: a mixnet request is one message each way, so a body is sent when the request ends and the answer arrives in one piece; there is no streaming (a server-sent event stream does not work), and the `agent` option is ignored. `NYMWATCH_BRIDGE=0` turns the bridge off, and those calls are refused as before.
 
 ## When the tunnel is lost
 
