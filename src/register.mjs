@@ -13,6 +13,7 @@ import path from 'node:path';
 import { getLedger, getCounts, clearnetFetch } from './guard.mjs';
 import { openTunnel, mixFetch, getMixLedger, getRecoveries, getTunnelInfo, inSdkContext, roleOfDirectHost } from './mix.mjs';
 import { installHttpBridge } from './bridge.mjs';
+import { installUndiciBridge } from './dispatcher.mjs';
 
 const quiet = process.env.NYMWATCH_QUIET === '1';
 const reportPath = path.resolve(process.env.NYMWATCH_REPORT ?? 'nymwatch-report.json');
@@ -22,7 +23,7 @@ const bridged = process.env.NYMWATCH_BRIDGE !== '0';
 
 say('opening the Nym tunnel...');
 const info = await openTunnel();
-say(`tunnel ready in ${info.setupMs} ms; fetch() now goes through the mixnet, ${bridged ? 'http.request() and https.request() too, ' : ''}everything else is refused`);
+say(`tunnel ready in ${info.setupMs} ms; fetch() now goes through the mixnet, ${bridged ? 'http.request(), https.request() and undici too, ' : ''}everything else is refused`);
 // The Nym SDK itself uses the global fetch to read the network topology, also when it
 // reopens the tunnel. Its calls keep the guarded direct fetch (only the Nym API is
 // allowed there); everyone else gets the mixnet. data: and blob: never leave the process.
@@ -32,6 +33,9 @@ globalThis.fetch = (input, init) => (inSdkContext() || local(input) ? clearnetFe
 // node-fetch and what is built on them) are carried through the same tunnel. The SDK's
 // own calls are left alone. NYMWATCH_BRIDGE=0 turns this off: those calls are then refused.
 if (bridged) installHttpBridge({ carry: mixFetch, passthrough: inSdkContext });
+// The undici package (request(), stream(), its own fetch()) asks one shared dispatcher
+// where to send a request. That dispatcher now answers from the tunnel as well.
+if (bridged) installUndiciBridge({ carry: mixFetch, passthrough: inSdkContext });
 process.env.NYMWATCH_ACTIVE = '1';
 
 export function summarize() {
@@ -40,11 +44,12 @@ export function summarize() {
   const mix = getMixLedger();
   const byDest = {};
   for (const r of mix) {
-    byDest[r.host] ??= { host: r.host, requests: 0, failed: 0, rpcMethods: new Set(), via: new Set() };
+    byDest[r.host] ??= { host: r.host, requests: 0, failed: 0, rpcMethods: new Set(), via: new Set(), requestsByVia: {} };
     byDest[r.host].requests++;
     if (r.error) byDest[r.host].failed++;
     r.rpc.forEach((m) => byDest[r.host].rpcMethods.add(m));
     byDest[r.host].via.add(r.via ?? 'fetch');
+    byDest[r.host].requestsByVia[r.via ?? 'fetch'] = (byDest[r.host].requestsByVia[r.via ?? 'fetch'] ?? 0) + 1;
   }
   const direct = {};
   for (const r of sockets.filter((x) => !x.blocked)) {

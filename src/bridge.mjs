@@ -11,7 +11,8 @@
 //
 // Not bridged, and therefore still refused by the guard: WebSocket upgrades, CONNECT,
 // Unix sockets and named pipes, a caller-supplied createConnection, http2, and any
-// library that opens its own TCP or TLS socket (the undici package, for one).
+// library that opens its own TCP or TLS socket. The undici package does that too, but
+// it is carried by its own bridge: see dispatcher.mjs.
 //
 // What differs from a real socket, because a mixnet request is one message each way:
 // the body is sent when the request ends and arrives in one piece (no streaming, no
