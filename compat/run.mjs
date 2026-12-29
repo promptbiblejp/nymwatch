@@ -166,9 +166,46 @@ const CASES = [
     const superagent = (await import('superagent')).default;
     try { await superagent.get(NOT_FOUND); return false; } catch (e) { return e.status === 404; }
   }],
-  ['undici (the npm package)', 'request(): opens its own TLS socket', 'refused', async () => {
+  ['undici (the npm package)', 'request(): the chain id', 'mixnet', async () => {
     const { request } = await import('undici');
     const r = await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_chainId')) });
+    return r.statusCode === 200 && (await r.body.json()).result === '0x38';
+  }],
+  ['undici (the npm package)', 'request(): six calls at once', 'mixnet', async () => {
+    const { request } = await import('undici');
+    const call = async (method, params) => (await (await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc(method, params)) })).body.json()).result;
+    const [head, gas, balance, nonce, chain, code] = await Promise.all([call('eth_blockNumber'), call('eth_gasPrice'), call('eth_getBalance', [WHO, 'latest']),
+      call('eth_getTransactionCount', [WHO, 'latest']), call('eth_chainId'), call('eth_getCode', [ROUTER, 'latest'])]);
+    return isHead(head) && BigInt(gas) > 0n && BigInt(balance) >= 0n && Number(nonce) >= 0 && chain === '0x38' && code.length > 100;
+  }],
+  ['undici (the npm package)', 'its own fetch(): the latest block', 'mixnet', async () => {
+    const { fetch } = await import('undici');
+    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_getBlockByNumber', ['latest', false])) });
+    const block = (await r.json()).result;
+    return r.ok && isHead(block.number) && block.transactions.length >= 0;
+  }],
+  ['undici (the npm package)', 'stream(): an answer written to a stream', 'mixnet', async () => {
+    const { stream } = await import('undici');
+    const { Writable } = await import('node:stream');
+    const parts = [];
+    await stream(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_blockNumber')) },
+      () => new Writable({ write(chunk, enc, done) { parts.push(chunk); done(); } }));
+    return isHead(JSON.parse(Buffer.concat(parts).toString()).result);
+  }],
+  ['undici (the npm package)', 'follows a redirect with its redirect interceptor', 'mixnet', async () => {
+    const { request, getGlobalDispatcher, interceptors } = await import('undici');
+    const r = await request(REDIRECT, { dispatcher: getGlobalDispatcher().compose(interceptors.redirect({ maxRedirections: 3 })) });
+    return r.statusCode === 200 && isRobots(await r.body.text());
+  }],
+  ['undici (the npm package)', 'a 404 is an answer with a readable status', 'mixnet', async () => {
+    const { request } = await import('undici');
+    const r = await request(NOT_FOUND);
+    await r.body.dump();
+    return r.statusCode === 404;
+  }],
+  ['undici (the npm package)', 'an Agent of its own: opens its own TLS socket', 'refused', async () => {
+    const { request, Agent } = await import('undici');
+    const r = await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_chainId')), dispatcher: new Agent() });
     return (await r.body.json()).result === '0x38';
   }],
   ['ws', 'a WebSocket to a BNB Chain node', 'refused', async () => {
@@ -185,7 +222,7 @@ const snapshot = () => {
   const s = nym.summarize();
   return {
     through: s.throughMixnet.reduce((n, d) => n + d.requests, 0),
-    via: Object.fromEntries(['fetch', 'node:http', 'node:https'].map((v) => [v, s.throughMixnet.filter((d) => d.via.includes(v)).reduce((n, d) => n + d.requests, 0)])),
+    via: Object.fromEntries(['fetch', 'node:http', 'node:https', 'undici'].map((v) => [v, s.throughMixnet.reduce((n, d) => n + (d.requestsByVia?.[v] ?? 0), 0)])),
     refused: s.verdict.refusedAttempts,
     unexpected: s.directConnections.filter((d) => d.role !== 'nym-api' && d.role !== 'entry-gateway').map((d) => `${d.kind} ${d.host}`),
     reopenings: s.recoveries.length,
