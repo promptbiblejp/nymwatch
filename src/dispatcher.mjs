@@ -10,6 +10,8 @@
 // dispatcher there that sends the request with mixFetch and hands the answer back
 // through the handler undici gave it. No socket is opened, so nothing leaves directly.
 //
+// Works with undici 5, 6 and 7 from npm, and with the copy inside Node.js.
+//
 // Not carried, and therefore still refused by the guard: upgrades (WebSocket) and
 // CONNECT, which are passed to the real dispatcher; and any request a program sends
 // through a dispatcher of its own (new Agent(), new Pool(), new Client(), a
@@ -114,9 +116,11 @@ function adapt(handler, abort, state) {
   };
 }
 
-// undici hands its interceptors (redirect, retry, ...) the newer shape of handler, and
-// wraps an older one first. compose() below has to do the same, or an interceptor
-// would call methods the handler does not have and the request would never settle.
+// undici 7 hands its interceptors (redirect, retry, ...) the newer shape of handler,
+// and wraps an older one first; undici 6 hands them the older shape and checks for it.
+// compose() below cannot know which undici an interceptor came from, so it hands over
+// a handler that answers to both: the newer methods are written in terms of the older
+// ones, and the older ones are the handler's own.
 const toRaw = (headers) => {
   const raw = [];
   for (const [name, value] of Object.entries(headers ?? {})) for (const one of Array.isArray(value) ? value : [value]) raw.push(Buffer.from(name, 'latin1'), Buffer.from(String(one), 'latin1'));
@@ -124,7 +128,11 @@ const toRaw = (headers) => {
 };
 export function wrapOlderHandler(handler) {
   if (!handler || typeof handler !== 'object' || typeof handler.onRequestStart === 'function') return handler;
-  return {
+  const both = {};
+  for (const name of ['onConnect', 'onUpgrade', 'onResponseStarted', 'onHeaders', 'onData', 'onComplete', 'onError', 'onBodySent', 'onRequestSent']) {
+    if (typeof handler[name] === 'function') both[name] = (...args) => handler[name](...args);
+  }
+  return Object.assign(both, {
     onRequestStart(controller, context) { handler.onConnect?.((reason) => controller.abort(reason), context); },
     onRequestUpgrade(controller, statusCode, headers, socket) { handler.onUpgrade?.(statusCode, toRaw(headers), socket); },
     onResponseStart(controller, statusCode, headers, statusMessage) {
@@ -134,10 +142,32 @@ export function wrapOlderHandler(handler) {
     onResponseData(controller, data) { if (handler.onData?.(data) === false) controller.pause(); },
     onResponseEnd(controller, trailers) { handler.onComplete?.(toRaw(trailers)); },
     onResponseError(controller, err) { if (!handler.onError) throw err; handler.onError(err); },
-  };
+  });
 }
 
-function carryDispatch(url, method, opts, handler, carry) {
+// undici 5 and 6 take a maxRedirections option on request() and stream(). Their own
+// Agent is what follows the redirects, so here it has to be done by hand, by the rules
+// undici uses: 303 becomes a GET without a body, as does a POST answered with 301 or
+// 302; a body's headers go with the body; and credentials do not cross to another origin.
+const REDIRECTS = new Set([300, 301, 302, 303, 307, 308]);
+export function nextAfterRedirect(status, location, from, method, headers, hasBody) {
+  if (!REDIRECTS.has(status) || !location) return null;
+  let url = null;
+  try { url = new URL(location, from); } catch { return null; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  const dropBody = (status === 303 && method !== 'HEAD') || ((status === 301 || status === 302) && method === 'POST');
+  const crossed = url.origin !== from.origin;
+  const kept = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (dropBody && name.startsWith('content-')) continue;
+    if (crossed && (name === 'authorization' || name === 'cookie' || name === 'proxy-authorization')) continue;
+    kept[name] = value;
+  }
+  return { url, method: dropBody ? 'GET' : method, headers: kept, hasBody: hasBody && !dropBody };
+}
+
+function carryDispatch(url, firstMethod, opts, handler, carry) {
+  let method = firstMethod;
   const state = { done: false, paused: false, wake: null, reason: undefined };
   const cut = new AbortController();
   let timer = null;
@@ -158,10 +188,21 @@ function carryDispatch(url, method, opts, handler, carry) {
       const headers = readDispatchHeaders(opts.headers);
       const body = await readBody(opts.body, headers);
       if (state.done) return;
-      const init = { method, headers, redirect: 'manual', signal: cut.signal, via: 'undici' };
-      if (body?.length && method !== 'GET' && method !== 'HEAD') init.body = body;
       if (opts.headersTimeout > 0) timer = setTimeout(() => fail(Object.assign(new Error('Headers Timeout Error'), { name: 'HeadersTimeoutError', code: 'UND_ERR_HEADERS_TIMEOUT' })), opts.headersTimeout);
-      const answer = await carry(url.href, init);
+      const hops = Number.isInteger(opts.maxRedirections) && opts.maxRedirections > 0 ? opts.maxRedirections : 0;
+      let step = { url, method, headers, hasBody: Boolean(body?.length) && method !== 'GET' && method !== 'HEAD' };
+      let answer = null;
+      for (let hop = 0; ; hop++) {
+        const init = { method: step.method, headers: step.headers, redirect: 'manual', signal: cut.signal, via: 'undici' };
+        if (step.hasBody) init.body = body;
+        answer = await carry(step.url.href, init);
+        if (state.done) return;
+        const next = hop < hops ? nextAfterRedirect(answer.status, answer.headers.get('location'), step.url, step.method, step.headers, step.hasBody) : null;
+        if (!next) break;
+        await answer.arrayBuffer().catch(() => {}); // the redirect's own body is not wanted
+        step = next;
+      }
+      method = step.method;
       const bytes = method === 'HEAD' ? Buffer.alloc(0) : Buffer.from(await answer.arrayBuffer());
       clearTimeout(timer);
       if (state.done) return;
