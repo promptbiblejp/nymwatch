@@ -166,48 +166,59 @@ const CASES = [
     const superagent = (await import('superagent')).default;
     try { await superagent.get(NOT_FOUND); return false; } catch (e) { return e.status === 404; }
   }],
-  ['undici (the npm package)', 'request(): the chain id', 'mixnet', async () => {
-    const { request } = await import('undici');
-    const r = await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_chainId')) });
-    return r.statusCode === 200 && (await r.body.json()).result === '0x38';
-  }],
-  ['undici (the npm package)', 'request(): six calls at once', 'mixnet', async () => {
-    const { request } = await import('undici');
-    const call = async (method, params) => (await (await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc(method, params)) })).body.json()).result;
-    const [head, gas, balance, nonce, chain, code] = await Promise.all([call('eth_blockNumber'), call('eth_gasPrice'), call('eth_getBalance', [WHO, 'latest']),
-      call('eth_getTransactionCount', [WHO, 'latest']), call('eth_chainId'), call('eth_getCode', [ROUTER, 'latest'])]);
-    return isHead(head) && BigInt(gas) > 0n && BigInt(balance) >= 0n && Number(nonce) >= 0 && chain === '0x38' && code.length > 100;
-  }],
-  ['undici (the npm package)', 'its own fetch(): the latest block', 'mixnet', async () => {
-    const { fetch } = await import('undici');
-    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_getBlockByNumber', ['latest', false])) });
-    const block = (await r.json()).result;
-    return r.ok && isHead(block.number) && block.transactions.length >= 0;
-  }],
-  ['undici (the npm package)', 'stream(): an answer written to a stream', 'mixnet', async () => {
-    const { stream } = await import('undici');
-    const { Writable } = await import('node:stream');
-    const parts = [];
-    await stream(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_blockNumber')) },
-      () => new Writable({ write(chunk, enc, done) { parts.push(chunk); done(); } }));
-    return isHead(JSON.parse(Buffer.concat(parts).toString()).result);
-  }],
-  ['undici (the npm package)', 'follows a redirect with its redirect interceptor', 'mixnet', async () => {
-    const { request, getGlobalDispatcher, interceptors } = await import('undici');
-    const r = await request(REDIRECT, { dispatcher: getGlobalDispatcher().compose(interceptors.redirect({ maxRedirections: 3 })) });
-    return r.statusCode === 200 && isRobots(await r.body.text());
-  }],
-  ['undici (the npm package)', 'a 404 is an answer with a readable status', 'mixnet', async () => {
-    const { request } = await import('undici');
-    const r = await request(NOT_FOUND);
-    await r.body.dump();
-    return r.statusCode === 404;
-  }],
-  ['undici (the npm package)', 'an Agent of its own: opens its own TLS socket', 'refused', async () => {
-    const { request, Agent } = await import('undici');
-    const r = await request(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc('eth_chainId')), dispatcher: new Agent() });
-    return (await r.body.json()).result === '0x38';
-  }],
+  ...[['undici 7', 'undici'], ['undici 6', 'undici6'], ['undici 5', 'undici5']].flatMap(([label, pkg]) => {
+    const lib = async () => { const m = await import(pkg); return m.request ? m : m.default; };
+    const post = (method, params) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rpc(method, params)) });
+    return [
+      [label, 'request(): the chain id', 'mixnet', async () => {
+        const { request } = await lib();
+        const r = await request(RPC, post('eth_chainId'));
+        return r.statusCode === 200 && (await r.body.json()).result === '0x38';
+      }],
+      [label, 'request(): six calls at once', 'mixnet', async () => {
+        const { request } = await lib();
+        const call = async (method, params) => (await (await request(RPC, post(method, params))).body.json()).result;
+        const [head, gas, balance, nonce, chain, code] = await Promise.all([call('eth_blockNumber'), call('eth_gasPrice'), call('eth_getBalance', [WHO, 'latest']),
+          call('eth_getTransactionCount', [WHO, 'latest']), call('eth_chainId'), call('eth_getCode', [ROUTER, 'latest'])]);
+        return isHead(head) && BigInt(gas) > 0n && BigInt(balance) >= 0n && Number(nonce) >= 0 && chain === '0x38' && code.length > 100;
+      }],
+      [label, 'its own fetch(): the latest block', 'mixnet', async () => {
+        const { fetch } = await lib();
+        const r = await fetch(RPC, post('eth_getBlockByNumber', ['latest', false]));
+        const block = (await r.json()).result;
+        return r.ok && isHead(block.number) && block.transactions.length >= 0;
+      }],
+      [label, 'stream(): an answer written to a stream', 'mixnet', async () => {
+        const { stream } = await lib();
+        const { Writable } = await import('node:stream');
+        const parts = [];
+        await stream(RPC, post('eth_blockNumber'), () => new Writable({ write(chunk, enc, done) { parts.push(chunk); done(); } }));
+        return isHead(JSON.parse(Buffer.concat(parts).toString()).result);
+      }],
+      // Each undici has its own way to follow a redirect: 5 has the maxRedirections option, 7 has the interceptor, 6 has both.
+      ...(pkg === 'undici5' ? [] : [[label, 'follows a redirect with its redirect interceptor', 'mixnet', async () => {
+        const { request, getGlobalDispatcher, interceptors } = await lib();
+        const r = await request(REDIRECT, { dispatcher: getGlobalDispatcher().compose(interceptors.redirect({ maxRedirections: 3 })) });
+        return r.statusCode === 200 && isRobots(await r.body.text());
+      }]]),
+      ...(pkg === 'undici' ? [] : [[label, 'follows a redirect with its maxRedirections option', 'mixnet', async () => {
+        const { request } = await lib();
+        const r = await request(REDIRECT, { maxRedirections: 3 });
+        return r.statusCode === 200 && isRobots(await r.body.text());
+      }]]),
+      [label, 'a 404 is an answer with a readable status', 'mixnet', async () => {
+        const { request } = await lib();
+        const r = await request(NOT_FOUND);
+        await r.body.dump();
+        return r.statusCode === 404;
+      }],
+      [label, 'an Agent of its own: opens its own TLS socket', 'refused', async () => {
+        const { request, Agent } = await lib();
+        const r = await request(RPC, { ...post('eth_chainId'), dispatcher: new Agent() });
+        return (await r.body.json()).result === '0x38';
+      }],
+    ];
+  }),
   ['ws', 'a WebSocket to a BNB Chain node', 'refused', async () => {
     const WebSocket = (await import('ws')).default;
     return await new Promise((resolve, reject) => {
@@ -251,7 +262,7 @@ for (const [library, what, expect, run] of CASES) {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const versions = {};
-for (const name of ['ethers6', 'ethers5', 'web3', 'axios', 'node-fetch', 'cross-fetch', 'got', 'ky', 'superagent', 'undici', 'ws']) {
+for (const name of ['ethers6', 'ethers5', 'web3', 'axios', 'node-fetch', 'cross-fetch', 'got', 'ky', 'superagent', 'undici', 'undici6', 'undici5', 'ws']) {
   try { versions[name] = JSON.parse(fs.readFileSync(path.join(here, 'node_modules', name, 'package.json'), 'utf8')).version; } catch { versions[name] = null; }
 }
 const carried = rows.filter((r) => r.expect === 'mixnet'); const cannot = rows.filter((r) => r.expect === 'refused');
@@ -266,7 +277,7 @@ const md = [
   '# Real libraries under Nymwatch', '',
   `Generated by \`npm run compat\` in \`compat/\` on ${result.generatedAt} (Node ${result.node}). Each library is used the way its own documentation shows, with no Nymwatch code in the case, against BNB Smart Chain mainnet. The columns are read from Nymwatch's ledger after each case.`, '',
   `**${result.totals.throughMixnet} of ${result.totals.ofCarriable}** cases that use HTTP worked through the mixnet. **${result.totals.refusedAsExpected} of ${result.totals.ofNotCarriable}** cases that open their own socket were refused. Connections to anything but Nym: **${result.totals.leaks}**.`, '',
-  `Versions: ${Object.entries(versions).map(([k, v]) => `${k.replace('ethers6', 'ethers').replace('ethers5', 'ethers')} ${v}`).join(', ')}.`, '',
+  `Versions: ${Object.entries(versions).map(([k, v]) => `${k.replace('ethers6', 'ethers').replace('ethers5', 'ethers').replace(/^undici[65]$/, 'undici')} ${v}`).join(', ')}.`, '',
   '| Library | What it did | Outcome | Requests through the mixnet | Came in as | Refused | Time |', '| --- | --- | --- | --- | --- | --- | --- |',
   ...rows.map((r) => `| ${r.library} | ${r.what} | ${r.outcome === 'FAILED' || r.outcome === 'LEAK' ? `**${r.outcome}**: ${r.error}` : r.outcome} | ${r.requestsThroughMixnet} | ${r.via.map((v) => `\`${v}\``).join(', ') || '-'} | ${r.refusedAttempts} | ${r.ms} ms |`), '',
   'A timeout or an abort still counts one request through the mixnet: the request had already been handed to the tunnel when the caller gave up, and the answer was discarded.', '',

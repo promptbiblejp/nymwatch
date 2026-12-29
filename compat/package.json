@@ -6,6 +6,6 @@
   "scripts": { "compat": "node --import ../src/register.mjs run.mjs" },
   "dependencies": {
     "ethers6": "npm:ethers@^6", "ethers5": "npm:ethers@^5", "web3": "^4", "axios": "^1", "node-fetch": "^3",
-    "cross-fetch": "^4", "got": "^14", "ky": "^1", "superagent": "^10", "undici": "^7", "ws": "^8"
+    "cross-fetch": "^4", "got": "^14", "ky": "^1", "superagent": "^10", "undici": "^7", "undici6": "npm:undici@^6", "undici5": "npm:undici@^5", "ws": "^8"
   }
 }
