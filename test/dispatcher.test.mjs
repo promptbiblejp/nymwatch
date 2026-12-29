@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { BLOCK_CODE, setPolicy, setPhase, clearnetFetch as nodeFetch } from '../src/guard.mjs';
-import { installUndiciBridge, getUndiciBridgeStats, readDispatchHeaders, readDispatchTarget, wrapOlderHandler } from '../src/dispatcher.mjs';
+import { installUndiciBridge, getUndiciBridgeStats, readDispatchHeaders, readDispatchTarget, wrapOlderHandler, nextAfterRedirect } from '../src/dispatcher.mjs';
 
 setPhase('test');
 const SLOT = Symbol.for('undici.globalDispatcher.1');
@@ -222,6 +222,78 @@ test('compose gives interceptors the newer handler, as undici does, and still ca
   assert.throws(() => mine().compose('not a function'), TypeError);
   const newer = { onRequestStart() {} };
   assert.equal(wrapOlderHandler(newer), newer);
+});
+
+test('an interceptor written for undici 6 gets the older handler it checks for', async () => {
+  // undici 6 validates that the handler has onConnect, onHeaders, onData, onComplete and
+  // onError, and then drives it through those; undici 7 drives it through the newer ones.
+  const shapes = [];
+  const sixStyle = (dispatch) => (opts, handler) => {
+    for (const name of ['onConnect', 'onHeaders', 'onData', 'onComplete', 'onError']) assert.equal(typeof handler[name], 'function', name);
+    shapes.push(typeof handler.onRequestStart);
+    return dispatch(opts, { onConnect: (...a) => handler.onConnect(...a), onHeaders: (...a) => handler.onHeaders(...a), onData: (...a) => handler.onData(...a),
+      onComplete: (...a) => handler.onComplete(...a), onError: (...a) => handler.onError(...a) });
+  };
+  answer = () => new Response('six');
+  const composed = mine().compose(sixStyle);
+  const seen = await new Promise((resolve) => {
+    const got = { order: [], chunks: [] };
+    composed.dispatch({ origin: 'https://rpc.example', path: '/six', method: 'GET' }, {
+      onConnect() { got.order.push('connect'); }, onHeaders(status) { got.order.push('headers'); got.status = status; return true; },
+      onData(chunk) { got.order.push('data'); got.chunks.push(chunk); return true; }, onComplete() { got.order.push('complete'); resolve(got); }, onError(e) { got.error = e; resolve(got); },
+    });
+  });
+  assert.deepEqual(shapes, ['function']); // and the same handler answers to the newer shape
+  assert.equal(seen.error, undefined);
+  assert.deepEqual(seen.order, ['connect', 'headers', 'data', 'complete']);
+  assert.equal(seen.status, 200);
+  assert.equal(Buffer.concat(seen.chunks).toString(), 'six');
+  assert.equal(last().url, 'https://rpc.example/six');
+});
+
+test('maxRedirections, the option of undici 5 and 6, is followed through the tunnel and no further', async () => {
+  const from = calls.length;
+  answer = (url) => (url.endsWith('/c') ? new Response('landed') : new Response('moved', { status: 302, headers: { location: url.endsWith('/a') ? '/b' : 'https://other.example/c' } }));
+  const hdrs = { authorization: 'Bearer x', 'content-type': 'application/json', 'x-keep': '1' };
+  const two = await older({ origin: 'https://rpc.example', path: '/a', method: 'POST', body: '{"n":1}', headers: hdrs, maxRedirections: 2 });
+  assert.equal(two.error, undefined);
+  assert.equal(two.status, 200);
+  assert.equal(Buffer.concat(two.chunks).toString(), 'landed');
+  const hops = calls.slice(from);
+  assert.deepEqual(hops.map((c) => [c.init.method, c.url]), [['POST', 'https://rpc.example/a'], ['GET', 'https://rpc.example/b'], ['GET', 'https://other.example/c']]);
+  assert.equal(Buffer.from(hops[0].init.body).toString(), '{"n":1}');
+  assert.equal(hops[1].init.body, undefined); // a POST answered with 302 goes on as a GET without its body
+  assert.equal(hops[1].init.headers['content-type'], undefined);
+  assert.equal(hops[1].init.headers.authorization, 'Bearer x'); // same origin: kept
+  assert.equal(hops[2].init.headers.authorization, undefined); // another origin: not sent
+  assert.equal(hops[2].init.headers['x-keep'], '1');
+  for (const c of hops) { assert.equal(c.init.redirect, 'manual'); assert.equal(c.init.via, 'undici'); }
+
+  const one = await older({ origin: 'https://rpc.example', path: '/a', method: 'GET', maxRedirections: 1 });
+  assert.equal(one.status, 302); // the limit is reached: the redirect itself is the answer
+  assert.equal(Buffer.concat(one.chunks).toString(), 'moved');
+  const before = calls.length;
+  const none = await older({ origin: 'https://rpc.example', path: '/a', method: 'GET' });
+  assert.equal(none.status, 302); // not asked for: not followed
+  assert.equal(calls.length, before + 1);
+});
+
+test('the rules for the request after a redirect', () => {
+  const from = new URL('https://rpc.example/a?x=1');
+  const h = { 'content-type': 'text/plain', 'content-language': 'en', cookie: 'c=1', 'proxy-authorization': 'p', 'x-keep': '1' };
+  assert.equal(nextAfterRedirect(200, '/b', from, 'GET', h, false), null);
+  assert.equal(nextAfterRedirect(302, null, from, 'GET', h, false), null);
+  assert.equal(nextAfterRedirect(302, 'ftp://files.example/x', from, 'GET', h, false), null);
+  assert.equal(nextAfterRedirect(302, 'http://[bad', from, 'GET', h, false), null);
+  const kept = nextAfterRedirect(307, '../b?y=2', from, 'POST', h, true);
+  assert.deepEqual([kept.url.href, kept.method, kept.hasBody], ['https://rpc.example/b?y=2', 'POST', true]); // 307 and 308 repeat the request as it was
+  assert.deepEqual(kept.headers, h);
+  const see = nextAfterRedirect(303, 'https://rpc.example/b', from, 'PUT', h, true);
+  assert.deepEqual([see.method, see.hasBody, Object.keys(see.headers)], ['GET', false, ['cookie', 'proxy-authorization', 'x-keep']]);
+  assert.equal(nextAfterRedirect(303, '/b', from, 'HEAD', h, false).method, 'HEAD');
+  assert.equal(nextAfterRedirect(301, '/b', from, 'PUT', h, true).method, 'PUT'); // only POST is turned into GET by 301 and 302
+  const away = nextAfterRedirect(308, 'http://rpc.example/b', from, 'GET', h, false);
+  assert.deepEqual(Object.keys(away.headers), ['content-type', 'content-language', 'x-keep']); // https to http is another origin
 });
 
 test('what cannot be carried is left to the real dispatcher and the guard refuses it: upgrade, CONNECT', async () => {
