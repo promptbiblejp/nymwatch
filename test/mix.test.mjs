@@ -5,7 +5,7 @@ import util from 'node:util';
 import dns from 'node:dns';
 import http from 'node:http';
 import { BLOCK_CODE, setPolicy, setPhase, getLedger, getCounts, cutConnections } from '../src/guard.mjs';
-import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS, awaitAnswer, SLOW_ANSWER, rpcOf } from '../src/mix.mjs';
+import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS, awaitAnswer, SLOW_ANSWER, rpcOf, answersElsewhere, watchElsewhere, mayBeTheServer, HOST_UNREACHABLE } from '../src/mix.mjs';
 
 setPhase('test');
 
@@ -142,4 +142,61 @@ test('requests that are not JSON-RPC give an empty list and are never read twice
   const used = new Request('https://rpc.example/', { method: 'POST', body: CALL });
   await used.text();
   assert.deepEqual(await rpcOf(used, undefined), []);
+});
+
+// One server that does not answer is not a dead tunnel, if another server answers.
+test('another server that answers shows the tunnel is alive', async () => {
+  const asked = [];
+  const alive = await answersElsewhere('https://down.example', ['https://a.example', 'https://down.example', 'https://b.example'], async (o) => { asked.push(o); return o === 'https://a.example'; });
+  assert.equal(alive, true); // one answer is enough, the other may fail
+  assert.deepEqual(asked.sort(), ['https://a.example', 'https://b.example']); // the silent server itself is never asked
+});
+test('with no other server known, or none answering, the tunnel is not called alive', async () => {
+  assert.equal(await answersElsewhere('https://down.example', [], async () => true), false);
+  assert.equal(await answersElsewhere('https://down.example', ['https://down.example'], async () => true), false);
+  assert.equal(await answersElsewhere('https://down.example', ['https://a.example', 'https://b.example'], async () => false), false);
+  assert.equal(await answersElsewhere('https://down.example', ['https://a.example'], async () => { throw new Error('tunnel shut down'); }), false);
+  assert.equal(await answersElsewhere('https://down.example', ['https://a.example'], () => { throw new Error('thrown at once'); }), false);
+});
+test('at most the two most recent other servers are asked', async () => {
+  const asked = [];
+  await answersElsewhere('https://x.example', ['https://1.example', 'https://2.example', 'https://3.example', 'https://x.example'], async (o) => { asked.push(o); return false; });
+  assert.deepEqual(asked.sort(), ['https://2.example', 'https://3.example']);
+});
+test('the first answer decides: a slow second server is not waited for', async () => {
+  const t0 = Date.now();
+  const alive = await answersElsewhere('https://x.example', ['https://slow.example', 'https://fast.example'], (o) => (o === 'https://fast.example' ? true : new Promise(() => {})));
+  assert.equal(alive, true);
+  assert.ok(Date.now() - t0 < 500);
+});
+test('an unreachable server is not taken for a dead tunnel, whatever its message says', () => {
+  assert.equal(looksLikeDeadTunnel(Object.assign(new Error('the tunnel timed out'), { code: HOST_UNREACHABLE })), false);
+  assert.ok(looksLikeDeadTunnel(new Error('IO error: connect attempt timed out'))); // still a reason to look, before the other server is asked
+});
+test('silence or a connection that timed out may be the server; an error that names the tunnel is not', () => {
+  assert.ok(mayBeTheServer(Object.assign(new Error('x'), { code: 'ENYMWATCH_TUNNEL_TIMEOUT' })));
+  assert.ok(mayBeTheServer(new Error('IO error: connect attempt timed out')));
+  for (const m of ['tunnel shut down', 'tunnel error: tunnel not ready: Shutdown', 'the tunnel timed out', 'disconnected', 'Invalid URL']) assert.equal(mayBeTheServer(new Error(m)), false, m);
+});
+test('the other server is asked after the wait, once, and never when the request finished first', async () => {
+  let asks = 0;
+  const w = watchElsewhere('https://x.example', 20, async () => { asks++; return true; });
+  assert.equal(asks, 0);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(asks, 1);
+  assert.equal(await w.result(), true);
+  assert.equal(await w.result(), true);
+  assert.equal(asks, 1);
+  let asks2 = 0;
+  const w2 = watchElsewhere('https://x.example', 20, async () => { asks2++; return true; });
+  w2.cancel();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(asks2, 0);
+});
+test('the result can be wanted before the wait is over, and a failing question counts as no', async () => {
+  let asks = 0;
+  const w = watchElsewhere('https://x.example', 10_000, async () => { asks++; return true; });
+  assert.equal(await w.result(), true);
+  assert.equal(asks, 1);
+  assert.equal(await watchElsewhere('https://x.example', 10_000, async () => { throw new Error('no'); }).result(), false);
 });
