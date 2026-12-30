@@ -5,7 +5,7 @@ import util from 'node:util';
 import dns from 'node:dns';
 import http from 'node:http';
 import { BLOCK_CODE, setPolicy, setPhase, getLedger, getCounts, cutConnections } from '../src/guard.mjs';
-import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS, awaitAnswer, SLOW_ANSWER } from '../src/mix.mjs';
+import { mixFetch, looksLikeDeadTunnel, roleOfDirectHost, inSdkContext, getTunnelInfo, MAX_GENERATIONS, awaitAnswer, SLOW_ANSWER, rpcOf } from '../src/mix.mjs';
 
 setPhase('test');
 
@@ -102,4 +102,44 @@ test('past the cap, a working tunnel gives a slow-answer error that does not cau
   assert.equal(err.code, SLOW_ANSWER);
   assert.equal(looksLikeDeadTunnel(err), false);
   assert.match(err.message, /NYMWATCH_MAX_WAIT_MS/);
+});
+
+// ---- which requests are JSON-RPC (and so may be sent again after the tunnel is reopened) ----
+
+const CALL = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [] });
+const BATCH = JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'eth_chainId' }, { jsonrpc: '2.0', id: 2, method: 'eth_blockNumber' }]);
+
+test('a JSON-RPC body in init is recognised: a string, bytes, and a batch', async () => {
+  assert.deepEqual(await rpcOf('https://rpc.example/', CALL), ['eth_getBalance']);
+  assert.deepEqual(await rpcOf('https://rpc.example/', new TextEncoder().encode(CALL)), ['eth_getBalance']);
+  assert.deepEqual(await rpcOf('https://rpc.example/', BATCH), ['eth_chainId', 'eth_blockNumber']);
+});
+
+test('a JSON-RPC body inside a Request object is recognised, and the Request can still be sent', async () => {
+  const req = new Request('https://rpc.example/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: CALL });
+  assert.deepEqual(await rpcOf(req, undefined), ['eth_getBalance']);
+  // Reading it must not use the original up: the request is sent after this.
+  assert.equal(req.bodyUsed, false);
+  assert.equal(await req.clone().text(), CALL);
+  assert.deepEqual(await rpcOf(req, undefined), ['eth_getBalance']);
+  assert.deepEqual(await rpcOf(new Request('https://rpc.example/', { method: 'POST', body: BATCH }), undefined), ['eth_chainId', 'eth_blockNumber']);
+});
+
+test('init.body wins over the body of the Request, as in fetch itself', async () => {
+  const req = new Request('https://rpc.example/', { method: 'POST', body: CALL });
+  assert.deepEqual(await rpcOf(req, BATCH), ['eth_chainId', 'eth_blockNumber']);
+});
+
+test('requests that are not JSON-RPC give an empty list and are never read twice', async () => {
+  assert.deepEqual(await rpcOf('https://example.com/', undefined), []);
+  assert.deepEqual(await rpcOf(new Request('https://example.com/'), undefined), []);
+  assert.deepEqual(await rpcOf(new Request('https://example.com/', { method: 'POST', body: 'name=a&amount=5' }), undefined), []);
+  assert.deepEqual(await rpcOf(new Request('https://example.com/', { method: 'POST', body: '{"amount":5}' }), undefined), []);
+  assert.deepEqual(await rpcOf('https://example.com/', 'not json'), []);
+  assert.deepEqual(await rpcOf('https://example.com/', new FormData()), []);
+  assert.deepEqual(await rpcOf(null, undefined), []);
+  // A Request whose body was already read cannot be copied: say "not JSON-RPC", do not throw.
+  const used = new Request('https://rpc.example/', { method: 'POST', body: CALL });
+  await used.text();
+  assert.deepEqual(await rpcOf(used, undefined), []);
 });
