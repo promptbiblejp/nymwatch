@@ -23,7 +23,7 @@ npm run demo
 `npm run demo` is `node --import ./src/register.mjs examples/agent.mjs`. [`examples/agent.mjs`](examples/agent.mjs) is an ordinary agent: plain viem with its `http` transport, not one line about Nym. It asks PancakeSwap for a price, reads a balance, calls a helper that uses `node:https` instead of `fetch` (as ethers and axios do), and then makes a mistake real code makes: it opens a WebSocket for a block subscription. Run it without the flag (`node examples/agent.mjs`) and it talks to the RPC directly. Run it with the flag:
 
 ```
-[nymwatch] tunnel ready in 11425 ms; fetch() now goes through the mixnet, http.request() and https.request() too, everything else is refused
+[nymwatch] tunnel ready in 11425 ms; fetch() now goes through the mixnet, http.request(), https.request() and undici too, everything else is refused
 the outside world sees this agent as: <IP of a mixnet exit>
 PancakeSwap: 1 BNB = 457.45 USDT
 balance: 0.0010 BNB
@@ -156,6 +156,8 @@ Without changing the program, from a clone of this repository:
 ```
 node --import /path/to/nymwatch/src/register.mjs your-agent.mjs
 ```
+
+On Windows, write that path as a URL (`file:///C:/path/to/nymwatch/src/register.mjs`) or relative to the folder you start from (`./nymwatch/src/register.mjs`); Node does not take a drive-letter path there, nor in the `import` below.
 
 `NYMWATCH_REPORT=path` chooses where the report goes (by default `nymwatch-report.json` in the folder you start it from); `NYMWATCH_QUIET=1` silences the status lines. Code that uses `fetch` (viem's `http` transport, most SDKs) or `http.request()` / `https.request()` goes through the mixnet. Code that opens connections any other way is refused, which is the point: you find out. Give your client a timeout of 30 seconds or more; the first request through a mixnet takes around ten.
 
