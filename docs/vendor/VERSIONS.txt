@@ -1,3 +1,5 @@
 @nymproject/mix-fetch 3.1.2 (Apache-2.0)
 @nymproject/mix-tunnel 0.3.7 (Apache-2.0)
 Source: https://github.com/nymtech/nym
+License text: LICENSE-APACHE-2.0.txt
+Changes made here: in mix-fetch/index.js and mix-fetch/request.js the import of '@nymproject/mix-tunnel' points at ../mix-tunnel/index.js and the source-map comment is removed. mix-tunnel/index.js is byte for byte the published file.
