@@ -159,10 +159,64 @@ export async function rpcOf(input, body) {
   try { return rpcMethods(await input.clone().text()); } catch { return []; }
 }
 const TUNNEL_TIMEOUT = 'ENYMWATCH_TUNNEL_TIMEOUT';
+export const HOST_UNREACHABLE = 'ENYMWATCH_HOST_UNREACHABLE';
 // Only silence or an error from the tunnel itself means the tunnel is dead. An error
-// in how the request was built, or an abort by the caller, does not.
+// in how the request was built, or an abort by the caller, does not. Neither does a
+// server that cannot be reached while the tunnel carries other traffic.
 export const looksLikeDeadTunnel = (e) =>
-  e?.code === TUNNEL_TIMEOUT || /tunnel|timed out|not ready|shut ?down|disconnected/i.test(String(e?.message ?? e));
+  e?.code !== HOST_UNREACHABLE
+  && (e?.code === TUNNEL_TIMEOUT || /tunnel|timed out|not ready|shut ?down|disconnected/i.test(String(e?.message ?? e)));
+
+// Silence from one server is not proof that the tunnel is dead: the server may be down
+// (measured: one request to a port that never answers made Nymwatch throw away two
+// working tunnels and took 224 s). So before a tunnel is reopened, a tiny request goes
+// to a server that has already answered through the mixnet. If that one answers, the
+// tunnel is alive and the fault is the server's: the request fails at once and the
+// tunnel is kept. No new destination is contacted: only servers the program itself
+// has already used, and only through the mixnet.
+const answeredOrigins = []; // newest last
+const noteAnswered = (origin) => {
+  const i = answeredOrigins.indexOf(origin);
+  if (i !== -1) answeredOrigins.splice(i, 1);
+  answeredOrigins.push(origin);
+  if (answeredOrigins.length > 8) answeredOrigins.shift();
+};
+// True as soon as one of the two most recent other servers answers `head`. Both are
+// asked at the same time.
+export function answersElsewhere(origin, known, head) {
+  const others = known.filter((o) => o !== origin).slice(-2);
+  if (others.length === 0) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let left = others.length;
+    const no = () => { if (--left === 0) resolve(false); };
+    for (const other of others) Promise.resolve().then(() => head(other)).then((ok) => (ok ? resolve(true) : no()), no);
+  });
+}
+// An answer through the mixnet often takes longer than PROBE_MS on a connection that
+// has not been used for that server lately (measured: 4 to 23 s for a small page). So
+// the other server is asked early, once the request has been silent for 15 s, and is
+// given 27 s. Its answer is then ready when the request's own timeout and probe have
+// passed (30 s + 12 s), and a tunnel that really is dead is noticed no later than before.
+const ELSEWHERE_AFTER_MS = 15_000;
+const ELSEWHERE_MS = 27_000;
+const headOnCurrentTunnel = async (origin) => {
+  const tunnel = await sdk.getMixTunnel();
+  let timer;
+  try { await Promise.race([tunnel.mixFetch(`${origin}/`, { method: 'HEAD', headers: {} }), new Promise((_, rej) => { timer = setTimeout(rej, ELSEWHERE_MS, new Error('probe unanswered')); })]); return true; }
+  catch { return false; }
+  finally { clearTimeout(timer); }
+};
+// Starts asking after `afterMs`, or at once when the result is wanted sooner.
+export function watchElsewhere(origin, afterMs, ask = () => answersElsewhere(origin, [...answeredOrigins], headOnCurrentTunnel)) {
+  let started = null;
+  const start = () => (started ??= Promise.resolve().then(ask).catch(() => false));
+  const timer = setTimeout(start, afterMs);
+  timer.unref?.();
+  return { result: () => { clearTimeout(timer); return start(); }, cancel: () => clearTimeout(timer) };
+}
+// Silence, or a connection inside the mixnet that timed out, can be the server's fault.
+// An error that names the tunnel itself cannot.
+export const mayBeTheServer = (e) => e?.code === TUNNEL_TIMEOUT || (/timed out/i.test(String(e?.message ?? e)) && !/tunnel|shut ?down|not ready|disconnected/i.test(String(e?.message ?? e)));
 
 const TIMED_OUT = Symbol('timed out');
 export const SLOW_ANSWER = 'ENYMWATCH_ANSWER_TOO_SLOW';
@@ -228,6 +282,7 @@ export async function mixFetch(input, init = {}) {
   const t0 = performance.now();
   const release = hold();
   const fail = (e) => { rec.ms = Math.round(performance.now() - t0); rec.error = String(e?.message ?? e).slice(0, 120); return e; };
+  let elsewhere = recover ? watchElsewhere(url.origin, Math.min(ELSEWHERE_AFTER_MS, timeoutMs / 2)) : null;
   try {
     let res; let last;
     try { res = await sendOnce(input, rest, timeoutMs, { probe: recover, rec }); } catch (e) { last = e; }
@@ -240,9 +295,14 @@ export async function mixFetch(input, init = {}) {
         // Another request may already have replaced the tunnel this one was sent on.
         // Then the new tunnel is healthy as far as anyone knows: do not tear it down.
         if (last?.sentOnGeneration === undefined || last.sentOnGeneration === generation) {
+          if (mayBeTheServer(last) && await elsewhere.result()) {
+            rec.hostOnly = true;
+            throw fail(Object.assign(new Error(`nymwatch: ${url.host} did not answer through the mixnet, while another server did over the same connection. The mixnet is working; this server is down, slow or refusing the connection (${String(last?.message ?? last).slice(0, 80)})`), { code: HOST_UNREACHABLE }));
+          }
           try { await reopenTunnel(round === 0 ? String(last?.code ?? last?.message ?? last).slice(0, 80) : 'the reopened tunnel did not answer'); }
           catch (e2) { last = e2; if (e2?.code === 'ENYMWATCH_RESTART_NEEDED') break; continue; }
         }
+        elsewhere = watchElsewhere(url.origin, ELSEWHERE_AFTER_MS);
         if (!safeToResend) throw fail(Object.assign(new Error(`nymwatch: the tunnel was lost while this ${method} request was in flight. It is back, but the request was not sent again because that may not be safe; send it again yourself`), { code: 'ENYMWATCH_NOT_RESENT' }));
         for (let i = 0; i < 2 && !res; i++) {
           rec.attempts++;
@@ -255,8 +315,9 @@ export async function mixFetch(input, init = {}) {
     rec.ms = Math.round(performance.now() - t0);
     rec.ok = res.ok;
     rec.status = res.status;
+    noteAnswered(url.origin);
     return res;
-  } finally { release(); }
+  } finally { elsewhere?.cancel(); release(); }
 }
 
 export const getTunnelInfo = () => (info ? { ...info, entryGatewayHosts: [...announcedGateways], hostsOpenedBySdk: [...learnedHosts] } : null);
