@@ -148,6 +148,16 @@ const rpcMethods = (body) => {
     return (Array.isArray(j) ? j : [j]).map((x) => x.method).filter(Boolean);
   } catch { return []; }
 };
+// The JSON-RPC method names of a request, wherever its body is: in init.body, or
+// inside a Request object (`fetch(new Request(url, { method: 'POST', body }))`, which
+// is how some libraries call fetch). A Request is read from a copy, so the original
+// can still be sent. Anything that is not JSON-RPC gives an empty list.
+export async function rpcOf(input, body) {
+  if (body != null) return rpcMethods(body);
+  if (typeof input !== 'object' || input === null || typeof input.clone !== 'function') return [];
+  if (input.bodyUsed || !input.body) return [];
+  try { return rpcMethods(await input.clone().text()); } catch { return []; }
+}
 const TUNNEL_TIMEOUT = 'ENYMWATCH_TUNNEL_TIMEOUT';
 // Only silence or an error from the tunnel itself means the tunnel is dead. An error
 // in how the request was built, or an abort by the caller, does not.
@@ -211,7 +221,7 @@ export async function mixFetch(input, init = {}) {
   if (input instanceof URL) input = input.href;
   const url = new URL(typeof input === 'string' ? input : input.url);
   const method = String(rest.method ?? (typeof input === 'object' ? input.method : null) ?? 'GET').toUpperCase();
-  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method, rpc: rest.body ? rpcMethods(rest.body) : [], ok: false, ms: null, attempts: 1, via };
+  const rec = { at: Date.now(), host: url.hostname, path: url.pathname, method, rpc: await rpcOf(input, rest.body), ok: false, ms: null, attempts: 1, via };
   mixLedger.push(rec);
   if (mixLedger.length > 20_000) mixLedger.shift();
   const safeToResend = method === 'GET' || method === 'HEAD' || rec.rpc.length > 0;
