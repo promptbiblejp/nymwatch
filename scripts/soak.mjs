@@ -77,7 +77,7 @@ const md = [
   row(['Answer time, median / slowest', `${result.medianMs} ms / ${result.maxMs} ms (the slowest ones include a reopening)`]),
   row(['Direct connections to anything but the Nym API and the gateways the SDK named', String(result.directConnections.toAnythingButNym)]),
   row(['Hosts contacted directly', result.directConnections.hosts.map((h) => `\`${h}\``).join(', ')]),
-  row(['Reopenings not caused by a cut', `${result.recoveries.length - result.cuts.filter((c) => c.reopen).length} (the tunnel went silent by itself and was reopened the same way)`]),
+  row(['Reopenings not caused by a cut', ((n) => (n > 0 ? `${n} (the tunnel went silent by itself and was reopened the same way)` : '0'))(result.recoveries.length - result.cuts.filter((c) => c.reopen).length)]),
   row(['Peak memory of the process', `${result.peakRssMb} MB`]), '',
   '## Cuts', '',
   row(['Cut', 'At', 'Sockets closed', 'Tunnel reopened']), row(['---', '---', '---', '---']),
