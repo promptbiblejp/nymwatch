@@ -46,7 +46,7 @@ The price, the balance and the `node:https` helper all arrived through a mixnet 
 | `npm run report` | Runs every flow with and without the mixnet, attacks its own guard, cuts its own tunnel, and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm run soak` | A long watch with the tunnel cut on purpose several times. Writes [`out/soak.md`](out/soak.md). |
 | `compat/` | Ten real libraries in thirteen versions (ethers 6 and 5, web3.js, axios, node-fetch, cross-fetch, got, ky, superagent, undici 7, 6 and 5, ws), unchanged, run under Nymwatch against BNB Chain. Writes [`out/compat.md`](out/compat.md). |
-| `npm test` | 167 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
+| `npm test` | 175 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
 
 ## The routing report
 
@@ -139,6 +139,8 @@ A wallet that falls back to a direct connection when the tunnel drops leaks at t
 The Nym SDK does not notice a lost gateway connection on its own (its state stays "ready") and cannot open a second tunnel in the same loaded copy. Nymwatch detects the silence by timeout, loads a fresh copy of the SDK, opens a new tunnel, and, if that one does not answer either, tries once more with another. A request is then sent again only when that is safe: a GET, or a JSON-RPC call. Any other request fails with a clear error once the tunnel is back, because Nymwatch cannot know whether sending it twice does harm.
 
 A slow answer is not a lost tunnel. A large answer takes long through a mixnet (measured: a 444 kB block in 92 s), and the SDK reports no progress while it arrives. Treating that silence as a dead tunnel threw away a working tunnel and lost the answer. So when the timeout passes, Nymwatch first sends a tiny request to the same server. If that is answered within 12 seconds the tunnel is alive, and the original request keeps waiting, up to five minutes (`NYMWATCH_MAX_WAIT_MS`). Only when the tiny request gets no answer either is the tunnel reopened. The price is that a real loss is noticed up to 12 seconds later (`NYMWATCH_PROBE_MS`).
+
+A server that is down is not a lost tunnel either. Silence from one server used to be read as a dead tunnel: one request to a port that never answers took 224 s, threw away two working tunnels and ended with an error that blamed the tunnel. Now, once a request has been silent for 15 seconds, Nymwatch also asks a server that has already answered through the mixnet. If that one answers, the tunnel is kept and the request fails with `ENYMWATCH_HOST_UNREACHABLE`: measured three times in a row, 42 s each, no tunnel reopened. No new destination is contacted for this, only servers the program has already used, and only through the mixnet. When no other server has answered yet, there is nothing to compare with and the tunnel is reopened as before.
 
 `npm run report` cuts the tunnel once and measures this; `npm run soak` does it repeatedly over a longer watch. Results are in [`out/routing-report.md`](out/routing-report.md) section 5 and [`out/soak.md`](out/soak.md).
 
