@@ -45,8 +45,8 @@ The price, the balance and the `node:https` helper all arrived through a mixnet 
 | `docs/` | The same wallet as a static page, live at https://promptbiblejp.github.io/nymwatch/. No build step, no CDN, no wallet connection. |
 | `npm run report` | Runs every flow with and without the mixnet, attacks its own guard, cuts its own tunnel, and writes [`out/routing-report.md`](out/routing-report.md) from what it measured. |
 | `npm run soak` | A long watch with the tunnel cut on purpose several times. Writes [`out/soak.md`](out/soak.md). |
-| `compat/` | Eleven real libraries (ethers 6 and 5, web3.js, axios, node-fetch, cross-fetch, got, ky, superagent, undici 7, 6 and 5, ws), unchanged, run under Nymwatch against BNB Chain. Writes [`out/compat.md`](out/compat.md). |
-| `npm test` | 163 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
+| `compat/` | Ten real libraries in thirteen versions (ethers 6 and 5, web3.js, axios, node-fetch, cross-fetch, got, ky, superagent, undici 7, 6 and 5, ws), unchanged, run under Nymwatch against BNB Chain. Writes [`out/compat.md`](out/compat.md). |
+| `npm test` | 167 tests of the guard, the probes, the report text and the offline parts of the tunnel code, without touching the network. The tunnel itself is exercised by `npm run report` and `npm run soak`, not by unit tests. |
 
 ## The routing report
 
@@ -182,8 +182,10 @@ const client = createPublicClient({ chain: bsc, transport: nymHttp('https://bsc-
 - Once locked, it refuses child processes, worker threads and native addons outright, because it cannot see inside them. A program that needs them will not run under `register.mjs`. A `fetch` to `localhost` is sent through the mixnet like any other, so it does not reach your own machine, and other connections to `localhost` are refused; `data:` and `blob:` fetches work.
 - One process can reopen its tunnel 23 times (each reopening loads a fresh copy of the SDK, about 20 MB). After that it stops with a clear error and must be restarted. In one of two 30-minute watches the tunnel went silent by itself once, so a process that runs for days needs a supervisor that restarts it.
 - A JSON-RPC call that is sent again after a reopening may reach the RPC twice. For a signed transaction the second copy is rejected as already known, so the caller can see an error for a transaction that was in fact accepted; check by hash.
+- TLS options a caller passes to `https.request()` (`ca`, `cert`, `key`, `rejectUnauthorized`, `servername`, a custom `agent`) are not applied: the TLS connection to the server is made by the Nym SDK, which checks the certificate itself. Measured through the mixnet: a server with a self-signed certificate fails with `invalid peer certificate: UnknownIssuer`, and `rejectUnauthorized: false` does not change that. A program that needs a private CA or a client certificate will not work through the tunnel. With undici such options live in an `Agent` of the program's own, and that is refused (see the table above).
+- A JSON-RPC call is recognised by its body, whether it is given as `fetch(url, { body })` or inside a `Request` object. A `POST` that is not JSON-RPC is never sent a second time.
 - In the browser, WebRTC and navigation cannot be switched off by a page (see above).
 
 ## License
 
-MIT. The Nym SDK packages are Apache-2.0 and belong to Nym Technologies SA.
+MIT. The Nym SDK packages are Apache-2.0 and belong to Nym Technologies SA. The browser demo ships copies of two of them in `docs/vendor/`; their versions and the two small changes made to them are in [`docs/vendor/VERSIONS.txt`](docs/vendor/VERSIONS.txt), and the license text is in [`docs/vendor/LICENSE-APACHE-2.0.txt`](docs/vendor/LICENSE-APACHE-2.0.txt).
